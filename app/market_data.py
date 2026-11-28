@@ -107,9 +107,9 @@ def discover_option_contracts(
         signal = latest_signal(hist, cfg)
         if not signal or hist.index[-1] != ts:
             continue
-        price = float(hist.loc[ts, "close"])
+        ref_price = float(hist.loc[ts, "high"]) if signal["signal"] == "BUY" else float(hist.loc[ts, "low"])
         try:
-            contract = select_itm_contract(master, underlying, price, signal["signal"], as_of=ts.date())
+            contract = select_itm_contract(master, underlying, ref_price, signal["signal"], as_of=ts.date())
         except LookupError:
             continue
         seen[(contract.token, contract.symbol)] = contract
@@ -120,7 +120,7 @@ def download_session(
     symbol: str,
     session: date,
     *,
-    warmup_days: int = 10,
+    warmup_days: int = 45,
     with_options: bool = True,
     client: AngelClient | None = None,
 ) -> dict:

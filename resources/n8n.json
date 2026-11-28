@@ -1,0 +1,815 @@
+{
+  "name": "NSE Top 4 Sectors + Liquid Stocks — always on, local",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 60
+            }
+          ]
+        }
+      },
+      "id": "f41c5cf2-4e14-4b3e-b772-bc43baa7b1c8",
+      "name": "Every 60s (forever)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs every 30s forever; only lets the flow through during NSE market hours (IST).\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));\nconst day = now.getDay();                 // 0 Sun .. 6 Sat\nconst mins = now.getHours() * 60 + now.getMinutes();\nconst open = 9 * 60 + 15, close = 15 * 60 + 31; // include one tick after 15:30 to capture close\n\nif (day === 0 || day === 6 || mins < open || mins > close) {\n  return []; // no items -> execution stops, last snapshot keeps being served\n}\nreturn [{ json: {} }];"
+      },
+      "id": "690ae903-5499-4e02-bb90-8687d31fd6ef",
+      "name": "Market Hours Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0fa75c72-9e84-4b59-bca6-a58d1bfa70b5",
+      "name": "Run Manually (ignores guard)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "groups",
+              "value": "SECTORAL INDICES",
+              "type": "string"
+            },
+            {
+              "id": "k2",
+              "name": "topN",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "k3",
+              "name": "outputDir",
+              "value": "/home/node/.n8n-files/scraped",
+              "type": "string"
+            },
+            {
+              "id": "k4",
+              "name": "gapThresholdPct",
+              "value": 0.3,
+              "type": "number"
+            },
+            {
+              "id": "k5",
+              "name": "topStocks",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "k6",
+              "name": "maxSpreadPct",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "k7",
+              "name": "minTurnoverCr",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "k8",
+              "name": "liqCacheMin",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "k9",
+              "name": "maxNewChecks",
+              "value": 12,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a6c1bd40-cf0e-445c-b40b-49772dd09929",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.nseindia.com/market-data/live-market-indices/heatmap",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "c2ec40db-f0e9-47b4-8dc3-7551677f9ae1",
+      "name": "Get Cookies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nlet sc = (res.headers && (res.headers['set-cookie'] || res.headers['Set-Cookie'])) || [];\nif (!Array.isArray(sc)) sc = [sc];\nconst cookie = sc.map(c => String(c).split(';')[0]).join('; ');\nif (!cookie) throw new Error('NSE returned no cookies (likely bot-blocked).');\nreturn [{ json: { cookie } }];"
+      },
+      "id": "a27275e4-648b-41fe-854f-d82d14fae983",
+      "name": "Extract Cookie",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.nseindia.com/api/allIndices",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json, text/plain, */*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Referer",
+              "value": "https://www.nseindia.com/market-data/live-equity-market"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json.cookie }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "20c328fe-5be7-40a5-a274-bebe93fe63c4",
+      "name": "Fetch allIndices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json || {};\nif (!Array.isArray(d.data)) throw new Error('allIndices returned no data (blocked or schema changed).');\n\nconst cfg = $('Config').first().json;\nconst n = Number(cfg.topN) || 3;\nconst gapT = Number(cfg.gapThresholdPct) || 0.3;\nconst groups = String(cfg.groups).split(',').map(s => s.trim().toUpperCase()).filter(Boolean);\n\nconst num = v => { if (v == null) return null; const t = String(v).replace(/,/g, '').trim(); if (t === '' || t === '-') return null; const x = Number(t); return Number.isFinite(x) ? x : null; };\nconst r2 = v => v == null ? null : Math.round(v * 100) / 100;\n\nconst rows = d.data\n  .filter(x => groups.length === 0 || groups.includes(String(x.key || '').toUpperCase()))\n  .filter(x => !/VIX/i.test(String(x.index)))\n  .map(x => {\n    const last = num(x.last), open = num(x.open), high = num(x.high), low = num(x.low);\n    const prev = num(x.previousClose);\n    const adv = num(x.advances), dec = num(x.declines), unch = num(x.unchanged);\n\n    const rangePos = (high != null && low != null && last != null && high > low)\n      ? r2((last - low) / (high - low) * 100) : null;\n    const gapPct = (open != null && prev) ? r2((open - prev) / prev * 100) : null;\n    const fromOpenPct = (open && last != null) ? r2((last - open) / open * 100) : null;\n\n    let moveType = null;\n    if (gapPct != null && fromOpenPct != null) {\n      if (Math.abs(gapPct) < gapT) moveType = 'intraday move';\n      else if (Math.sign(gapPct) === Math.sign(fromOpenPct)) moveType = 'gap + extension';\n      else moveType = 'gap fading';\n    }\n\n    const breadthTotal = (adv ?? 0) + (dec ?? 0);\n    return {\n      index: x.index,\n      indexSymbol: x.indexSymbol || null,\n      group: x.key,\n      last, change: num(x.variation), pChange: num(x.percentChange),\n      open, high, low, previousClose: prev,\n      rangePos, gapPct, fromOpenPct, moveType,\n      advances: adv, declines: dec, unchanged: unch,\n      breadthPct: breadthTotal ? r2((adv ?? 0) / breadthTotal * 100) : null,\n      change30dPct: num(x.perChange30d)\n    };\n  })\n  .filter(x => Number.isFinite(x.pChange));\n\nconst sorted = [...rows].sort((a, b) => b.pChange - a.pChange);\nconst gainers = sorted.filter(x => x.pChange > 0).slice(0, n);\nconst losers = [...sorted].reverse().filter(x => x.pChange < 0).slice(0, n);\n\nreturn [{ json: {\n  status: 'live',\n  updated_at: new Date().toISOString(),\n  nse_timestamp: d.timestamp || null,\n  universe: groups.join(', ') || 'ALL',\n  universe_size: rows.length,\n  top_gainers: gainers,\n  top_losers: losers\n} }];"
+      },
+      "id": "aedd5b4b-69b7-4302-b722-004e06e0624b",
+      "name": "Top Sectors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/scraped/fno_symbols.json",
+        "options": {}
+      },
+      "id": "eef9c950-4b71-47b0-9fba-50c2ae53004a",
+      "name": "Read F&O List",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        432
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads fno_symbols.json written daily by live_alerts.py.\n// If it is missing, the dashboard shows all stocks (filter off).\nconst item = $input.first();\nlet fno = null, err = null;\ntry {\n  if (!item.binary || !item.binary.data) throw new Error('fno_symbols.json not found (run: python live_alerts.py --export-fno)');\n  const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\n  const d = JSON.parse(buf.toString('utf8'));\n  const list = Array.isArray(d) ? d : d.symbols;\n  if (!Array.isArray(list) || !list.length) throw new Error('F&O list is empty');\n  fno = list.map(x => String(x).toUpperCase());\n} catch (e) { err = e.message; }\nreturn [{ json: { fno, fno_error: err } }];"
+      },
+      "id": "369a8d6c-67ec-4c0b-9c3b-53bfdfa072d7",
+      "name": "Parse F&O List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// The new NSE endpoint wants SHORT index names (e.g. NIFTY PVT BANK).\n// Prefer indexSymbol from allIndices; fall back to this table.\nconst SHORT = {\n  'NIFTY PRIVATE BANK': 'NIFTY PVT BANK',\n  'NIFTY FINANCIAL SERVICES': 'NIFTY FIN SERVICE',\n  'NIFTY FINANCIAL SERVICES 25/50': 'NIFTY FINSRV25 50',\n  'NIFTY FINANCIAL SERVICES EX-BANK': 'NIFTY FINSEREXBNK',\n  'NIFTY MIDSMALL FINANCIAL SERVICES': 'NIFTY MS FIN SERV',\n  'NIFTY MIDSMALL IT & TELECOM': 'NIFTY MS IT TELCM',\n  'NIFTY MIDSMALL HEALTHCARE': 'NIFTY MIDSML HLTH',\n  'NIFTY HEALTHCARE INDEX': 'NIFTY HEALTHCARE',\n  'NIFTY CONSUMER DURABLES': 'NIFTY CONSR DURBL',\n  'NIFTY OIL & GAS': 'NIFTY OIL AND GAS',\n  'NIFTY500 HEALTHCARE': 'NIFTY500 HEALTH',\n  'NIFTY REITS & REALTY': 'NIFTY REITS REALTY'\n};\nconst m = $('Top Sectors').first().json;\nconst cookie = $('Extract Cookie').first().json.cookie;\nconst list = [...m.top_gainers, ...m.top_losers];\nif (!list.length) return [{ json: { skip: true } }];\nreturn list.map(x => {\n  const nseSymbol = x.indexSymbol || SHORT[x.index] || x.index;\n  return { json: {\n    index: x.index,\n    nseSymbol,\n    cookie,\n    url: 'https://www.nseindia.com/api/NextApi/apiClient/marketWatchApi?functionName=getIndicesData&symbol=' + encodeURIComponent(nseSymbol)\n  } };\n});"
+      },
+      "id": "13a9ecd4-f4ff-4ba4-a31b-d09ab93f8a8a",
+      "name": "Build Constituent Requests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json, text/plain, */*"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "en-US,en;q=0.9"
+            },
+            {
+              "name": "Referer",
+              "value": "https://www.nseindia.com/market-data/live-equity-market"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $json.cookie }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "7cd78bf5-a3e9-4c95-be70-a5757984ab2d",
+      "name": "Fetch Constituents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1552,
+        208
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attaches each top sector's F&O constituents as ranked CANDIDATES (strongest move first).\n// The next node (\"Liquidity & Breadth\") filters them to the top N liquid stocks.\nconst movers = JSON.parse(JSON.stringify($('Top Sectors').first().json));\nconst reqs = $('Build Constituent Requests').all();\nconst res = $input.all();\n\nconst num = v => { if (v == null) return null; const t = String(v).replace(/,/g, '').trim(); if (t === '' || t === '-') return null; const x = Number(t); return Number.isFinite(x) ? x : null; };\nconst pick = (o, keys) => { for (const k of keys) { if (o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return undefined; };\nconst SYM = ['symbol', 'Symbol', 'SYMBOL', 'sym', 'tradingSymbol', 'identifier'];\nconst PCT = ['pChange', 'pchange', 'perChange', 'percentChange', 'pctChange', 'changePercent', 'pChg', 'per_change'];\nconst LTP = ['lastPrice', 'ltp', 'LTP', 'last', 'lastTradedPrice', 'closePrice'];\nconst TOV = ['totalTradedValue', 'tradedValue', 'totalTurnover', 'turnover', 'totTradedValue', 'valueTraded', 'trdVal'];\n\nfunction findRows(d, depth) {\n  if (depth > 5 || d == null) return null;\n  if (typeof d === 'string') { try { return findRows(JSON.parse(d), depth + 1); } catch (e) { return null; } }\n  if (Array.isArray(d)) {\n    if (d.length && typeof d[0] === 'object' && d[0] && pick(d[0], SYM) !== undefined) return d;\n    for (const x of d) { const r = findRows(x, depth + 1); if (r) return r; }\n    return null;\n  }\n  if (typeof d === 'object') { for (const k of Object.keys(d)) { const r = findRows(d[k], depth + 1); if (r) return r; } }\n  return null;\n}\n\nconst fnoInfo = $('Parse F&O List').first().json;\nconst fno = Array.isArray(fnoInfo.fno) ? new Set(fnoInfo.fno) : null;\n\nconst byIndex = {};\nconst errors = [];\nlet tovField = null;\nres.forEach((r, i) => {\n  const name = reqs[i] && reqs[i].json.index;\n  if (!name) return;\n  const used = reqs[i].json.nseSymbol || name;\n  const rows = findRows(r.json, 0);\n  if (!rows) { errors.push(`${name}: no stock list for NSE symbol \"${used}\"`); return; }\n  if (!tovField) tovField = TOV.find(k => rows.some(x => x[k] != null && x[k] !== '')) || null;\n  const mapped = rows\n    .filter(x => x.priority !== 1 && String(pick(x, SYM)).toUpperCase() !== String(name).toUpperCase())\n    .map(x => ({ symbol: String(pick(x, SYM)), ltp: num(pick(x, LTP)), pChange: num(pick(x, PCT)), turnover: num(pick(x, TOV)) }));\n  const withPct = mapped.filter(x => x.pChange != null);\n  if (!withPct.length) { errors.push(`${name}: stocks found but no % change field (fields: ${Object.keys(rows[0]).join(',')})`); return; }\n  const tradable = fno ? withPct.filter(x => fno.has(x.symbol.toUpperCase())) : withPct;\n  byIndex[name] = tradable.sort((a, b) => b.pChange - a.pChange);\n});\n\nfor (const idx of movers.top_gainers) {\n  const all = byIndex[idx.index];\n  idx.candidates = all ? all.filter(x => x.pChange > 0) : null;\n}\nfor (const idx of movers.top_losers) {\n  const all = byIndex[idx.index];\n  idx.candidates = all ? [...all].reverse().filter(x => x.pChange < 0) : null;\n}\nmovers.stock_errors = errors;\nmovers.turnover_field = tovField;\nmovers.fno_filter = fno ? `on (${fno.size} stocks with options)` : `off: ${fnoInfo.fno_error}`;\nreturn [{ json: movers }];\n"
+      },
+      "id": "f352fd6e-5302-424f-aa40-f480d2453936",
+      "name": "Attach Stocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "options": {
+          "fileName": "nse_top_movers.json"
+        }
+      },
+      "id": "8bc80eb3-ceda-45d5-9734-a6744b878163",
+      "name": "To JSON File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        2208,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ $('Config').first().json.outputDir }}/nse_top_movers.json",
+        "options": {}
+      },
+      "id": "a34e6df9-7f86-4ba8-9534-5f92ca24abc7",
+      "name": "Write latest",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        2432,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "path": "nse-top-movers",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "02afb69b-f9fd-4cc2-bb85-a6a9e3539da6",
+      "name": "GET /nse-top-movers",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        512
+      ],
+      "webhookId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/scraped/{nse_top_movers,angel_sectors}.json",
+        "options": {}
+      },
+      "id": "f0c1b9ad-a7bd-4e6f-b1b0-f66afd00c3e5",
+      "name": "Read latest",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        0,
+        512
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Serves the freshest sector snapshot:\n//   angel_sectors.json  (Angel One sector map, written by live_alerts.py)  when <= 150 s old\n//   nse_top_movers.json (NSE index scrape, this workflow)                   otherwise\nconst items = $input.all();\nconst files = {};\nfor (let i = 0; i < items.length; i++) {\n  const it = items[i];\n  if (!it.binary || !it.binary.data) continue;\n  const name = String(it.binary.data.fileName || (it.json && it.json.fileName) || '');\n  try {\n    const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n    let d = JSON.parse(buf.toString('utf8'));\n    if (Array.isArray(d)) d = d[0];\n    if (d && typeof d === 'object') files[name.includes('angel') ? 'angel' : 'nse'] = d;\n  } catch (e) { /* unreadable file: ignore */ }\n}\n\nconst age = d => d && d.updated_at ? (Date.now() - new Date(d.updated_at).getTime()) / 1000 : Infinity;\nconst istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));\nconst istMins = istNow.getHours() * 60 + istNow.getMinutes();\nconst marketOpen = istNow.getDay() >= 1 && istNow.getDay() <= 5 && istMins >= 555 && istMins <= 931;\n// Market hours: Angel only while fresh (<=150 s), else NSE fallback.\n// Outside market hours: keep the day's last Angel snapshot unless the NSE one is\n// more than 10 minutes newer (i.e. the Angel engine died earlier in the day).\nlet useAngel = false;\nif (files.angel) {\n  if (age(files.angel) <= 150) useAngel = true;\n  else if (!marketOpen) useAngel = !files.nse || age(files.angel) <= age(files.nse) + 600;\n}\nlet data = null;\nif (useAngel) { data = files.angel; data.source = 'angel'; }\nelse if (files.nse) { data = files.nse; data.source = 'nse'; }\nelse if (files.angel) { data = files.angel; data.source = 'angel'; }\n\nif (!data) return [{ json: { status: 'no_data', error: 'no snapshot file yet', top_gainers: [], top_losers: [], updated_at: null, age_seconds: null } }];\n\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));\nconst mins = now.getHours() * 60 + now.getMinutes();\nconst d = now.getDay();\nconst ageSec = age(data);\nif (d === 0 || d === 6 || mins < 555 || mins > 931) data.status = 'market_closed';\nelse if (ageSec > 150) data.status = 'stale';\ndata.age_seconds = Math.round(ageSec);\nreturn [{ json: data }];\n"
+      },
+      "id": "be12840e-8a31-4e8a-9513-dac88c34f626",
+      "name": "Add Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "71272929-0d97-48e7-877c-d8aaf5506ce5",
+      "name": "Respond JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "path": "nse-alerts",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "efd45c38-71eb-45ce-9947-c5d8b8b04bbf",
+      "name": "GET /nse-alerts",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        1008
+      ],
+      "webhookId": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/scraped/alerts_today.json",
+        "options": {}
+      },
+      "id": "4b5257eb-7a12-45ef-b23f-e3f79a21b77d",
+      "name": "Read alerts",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        0,
+        1008
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Serves alerts_today.json written by live_alerts.py, plus engine health.\nconst item = $input.first();\nlet d = null, err = null;\ntry {\n  if (!item.binary || !item.binary.data) throw new Error('no alerts file yet - is live_alerts.py running?');\n  const buf = await this.helpers.getBinaryDataBuffer(0, 'data');\n  d = JSON.parse(buf.toString('utf8'));\n} catch (e) { err = e.message; }\n\nconst ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));\nconst pad = n => String(n).padStart(2, '0');\nconst today = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}`;\nconst mins = ist.getHours() * 60 + ist.getMinutes();\nconst wd = ist.getDay();\nconst marketOpen = wd >= 1 && wd <= 5 && mins >= 555 && mins <= 935;\n\nif (!d) return [{ json: { engine: marketOpen ? 'offline' : 'market_closed', error: err, events: [], active_setups: [] } }];\n\nif (d.date !== today) {\n  return [{ json: { engine: marketOpen ? 'offline' : 'market_closed', error: 'alerts file is from ' + d.date, events: [], active_setups: [] } }];\n}\nconst hbAt = d.heartbeat && d.heartbeat.at ? new Date(d.heartbeat.at).getTime() : null;\nconst age = hbAt ? Math.round((Date.now() - hbAt) / 1000) : null;\nlet engine = 'running';\nif (!marketOpen) engine = 'market_closed';\nelse if (age == null) engine = 'starting';\nelse if (age > 480) engine = 'stalled';\nd.engine = engine;\nd.heartbeat_age_seconds = age;\nreturn [{ json: d }];"
+      },
+      "id": "86e9fc6a-1b2f-4ad4-8831-5af834d36746",
+      "name": "Alerts Status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a0c6934c-4a87-4b20-9a4f-7b2dd0a78b57",
+      "name": "Respond Alerts JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "path": "nse-live",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e943efce-0ca2-4134-8630-66869a5e59c1",
+      "name": "GET /nse-live",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        752
+      ],
+      "webhookId": "6f7e8d9c-0b1a-4c2d-8e3f-4a5b6c7d8e9f"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>NSE Top Movers</title>\n<style>\n:root{--bg:#0f1115;--card:#171a21;--fg:#e6e6e6;--mut:#8a8f98;--up:#22c55e;--dn:#ef4444;--bd:#262a33;--warn:#f59e0b;--chip:#232733}\n@media (prefers-color-scheme: light){:root{--bg:#f6f7f9;--card:#fff;--fg:#111;--mut:#666;--bd:#e3e5e8;--chip:#eef0f3}}\n*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px}\n.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;max-width:760px;align-items:start}\n.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px}\n.card h2{font-size:13px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.05em}\n.idx{border-top:1px solid var(--bd)}.idx:first-of-type{border-top:0}\n.row{display:flex;justify-content:space-between;padding:10px 0;cursor:pointer;user-select:none}\n.car{display:inline-block;width:14px;color:var(--mut);transition:transform .15s}.open .car{transform:rotate(90deg)}\n.stocks{display:none;padding:0 0 10px 14px}.open .stocks{display:block}\n.s{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:var(--mut)}\n.up{color:var(--up)}.dn{color:var(--dn)}.pc{font-weight:700;font-variant-numeric:tabular-nums}\n.s .pc{font-weight:600}\n.badge{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:6px;vertical-align:1px}\n.sd{font-size:11px;color:var(--warn);padding:0 0 4px 0}.sd.en{color:var(--up)}\n.b-SETUP{background:var(--warn);color:#111}.b-WATCH{background:var(--chip);color:var(--warn);border:1px solid var(--warn)}.b-ENTRY{background:var(--up);color:#06220f}.b-EXPIRED{background:var(--chip);color:var(--mut)}\n#meta{color:var(--mut);font-size:12px;margin-top:12px}\n#br{max-width:760px;margin-bottom:16px}\n.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--chip);margin:8px 0 6px}\n.bar i{display:block;height:100%}.bar .a{background:var(--up)}.bar .d{background:var(--dn)}\n.brt{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums}\n.brt b{font-size:18px}.brs{color:var(--mut);font-size:11px}\n.sp{font-size:11px;color:var(--mut);margin-left:6px;font-variant-numeric:tabular-nums}.sp.unk{color:var(--warn)}\n.note{font-size:11px;color:var(--mut);padding:2px 0}\n#alerts{max-width:760px;margin-top:16px}\n.eng{font-size:12px;color:var(--mut);margin-bottom:8px}\n.eng b{color:var(--fg)}.eng .bad{color:var(--dn)}.eng .ok{color:var(--up)}\n.ev{border-top:1px solid var(--bd);padding:10px 0;font-size:14px}.ev:first-child{border-top:0}\n.ev .top{display:flex;gap:8px;align-items:baseline}.ev .t{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}\n.ev .d{color:var(--mut);font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}\n.act{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}\n.pill{background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12px}\n[data-sym],[data-opt]{cursor:pointer}.s[data-sym]:hover>span:first-child,.ev[data-opt]:hover b{text-decoration:underline}\nbutton{background:var(--chip);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}\n</style></head><body>\n<div id=\"br\" class=\"card\"><h2>F&amp;O breadth</h2><div id=\"brb\" class=\"brs\">waiting for data…</div></div>\n<div class=\"grid\">\n  <div class=\"card\"><h2 class=\"up\">Top gainers</h2><div id=\"g\"></div></div>\n  <div class=\"card\"><h2 class=\"dn\">Top losers</h2><div id=\"l\"></div></div>\n</div>\n<div id=\"meta\">connecting…</div>\n<div id=\"alerts\" class=\"card\">\n  <h2 style=\"display:flex;justify-content:space-between;align-items:center\">Entries <button id=\"snd\">Enable sound</button></h2>\n  <div id=\"eng\" class=\"eng\">connecting…</div>\n  <div id=\"act\" class=\"act\"></div>\n  <div id=\"evs\"></div>\n</div>\n<script>\nconst openSet = new Set();\nconst seen = new Set(); let firstLoad = true; let audio = null;\nconst pct = v => (v>0?'+':'')+v.toFixed(2)+'%';\nconst hm = iso => { try { return new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); } catch(e){ return ''; } };\nlet mark = {}; let shown = new Set();\nfunction optTag(o){ if(!o) return ''; if(o.unchecked) return '<span class=\"sp unk\">'+o.side+' unchecked</span>';\n  return '<span class=\"sp\">'+o.strike+' '+o.side+(o.kind==='ATM'?' ATM':'')+' · '+o.spreadPct.toFixed(1)+'%</span>'; }\nfunction stocks(list,x){\n  if(!list) return '<div class=\"s\">stocks unavailable this refresh</div>';\n  const pend=(x&&x.pending)?'<div class=\"note\">checking '+x.pending+' more for liquidity…</div>':'';\n  if(!list.length) return '<div class=\"s\">no liquid stocks moving this way</div>'+pend;\n  return list.map(s=>{ shown.add(s.symbol); const m=mark[s.symbol];\n    const da=' data-sym=\"'+s.symbol+'\"'+(s.opt&&!s.opt.unchecked?' data-strike=\"'+s.opt.strike+'\" data-type=\"'+s.opt.side+'\"':'')+' title=\"Open option chart on TradingView\"';\n    return '<div class=\"s\"'+da+'><span>'+s.symbol+(m?'<span class=\"badge b-'+m.kind+'\">'+m.kind+'</span>':'')+\n    optTag(s.opt)+'</span><span class=\"pc '+(s.pChange>=0?'up':'dn')+'\">'+pct(s.pChange)+'</span></div>'+\n    (m?'<div class=\"sd'+(m.kind==='ENTRY'?' en':'')+'\"'+da+'>'+m.text+'</div>':''); }).join('')+pend;\n}\nfunction block(a,c){\n  if(!a||!a.length) return '<div class=\"row\" style=\"color:var(--mut);cursor:default\">none</div>';\n  return a.map(x=>'<div class=\"idx'+(openSet.has(x.index)||(x.stocks||[]).some(s=>mark[s.symbol])?' open':'')+'\" data-i=\"'+x.index+'\">'+\n    '<div class=\"row\"><span><span class=\"car\">▸</span>'+x.index+'</span><span class=\"pc '+c+'\">'+pct(x.pChange)+'</span></div>'+\n    '<div class=\"stocks\">'+stocks(x.stocks,x)+'</div></div>').join('');\n}\ndocument.addEventListener('click',e=>{\n  const el=e.target.closest('.idx'); if(!el||!e.target.closest('.row')) return;\n  const i=el.dataset.i; openSet.has(i)?openSet.delete(i):openSet.add(i); el.classList.toggle('open');\n});\n// ---- click a stock / setup / entry -> its option chart on TradingView\nconst TV_MON={JAN:'01',FEB:'02',MAR:'03',APR:'04',MAY:'05',JUN:'06',JUL:'07',AUG:'08',SEP:'09',OCT:'10',NOV:'11',DEC:'12'};\nconst TV_ANGEL=/^([A-Z][A-Z0-9&\\-]*?)(\\d{2})(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(\\d{2})(\\d+(?:\\.\\d+)?)(CE|PE)$/;\nconst TV_MCX=new Set(['CRUDEOIL','NATURALGAS','CRUDEOILM','NATGASMINI','GOLD','SILVER']);\nlet tvByStock={}, tvExp=null;\nfunction tvLearn(a){ const m={}, n={};\n  const add=o=>{ const x=TV_ANGEL.exec(o||''); if(!x) return; m[x[1]]=x; if(!TV_MCX.has(x[1])){ const k=x[2]+x[3]+x[4]; n[k]=(n[k]||0)+1; } };\n  (a.events||[]).forEach(e=>add(e.option)); (a.active_setups||[]).forEach(s=>add(s.option));\n  tvByStock=m; const b=Object.entries(n).sort((p,q)=>q[1]-p[1])[0]; if(b) tvExp=[b[0].slice(0,2),b[0].slice(2,5),b[0].slice(5)]; }\nconst tvSym=s=>s.replace(/[&\\-]/g,'_');\nconst tvUrl=t=>'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(t);\nconst tvOpt=(sym,dd,mon,yy,k,typ)=>tvUrl((TV_MCX.has(sym)?'MCX:':'NSE:')+tvSym(sym)+yy+TV_MON[mon]+dd+(typ==='CE'?'C':'P')+k);\nfunction tvFor(el){\n  if(el.dataset.opt){ const x=TV_ANGEL.exec(el.dataset.opt); return x?tvOpt(x[1],x[2],x[3],x[4],x[5],x[6]):null; }\n  const sym=el.dataset.sym, k=el.dataset.strike, typ=el.dataset.type, eng=tvByStock[sym];\n  if(eng && (!typ || eng[6]===typ)) return tvOpt(sym,eng[2],eng[3],eng[4],eng[5],eng[6]);   // the contract the engine watches/entered\n  if(k && typ && tvExp) return tvOpt(sym,tvExp[0],tvExp[1],tvExp[2],k,typ);\n  return tvUrl('NSE:'+tvSym(sym));                                                       // no expiry known yet -> stock chart\n}\ndocument.addEventListener('click',e=>{\n  const el=e.target.closest('[data-opt],[data-sym]'); if(!el) return;\n  const u=tvFor(el); if(u) window.open(u,'tradingview');\n});\ndocument.getElementById('snd').onclick=()=>{\n  try{ audio = audio || new (window.AudioContext||window.webkitAudioContext)(); audio.resume();\n       document.getElementById('snd').textContent='Sound on'; beep(); }catch(e){}\n};\nfunction beep(){ if(!audio) return; const o=audio.createOscillator(), g=audio.createGain();\n  o.frequency.value=880; g.gain.value=0.08; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime+0.25); }\nfunction renderAlerts(a){\n  const eng=document.getElementById('eng');\n  const labels={running:'<span class=\"ok\">running</span>',starting:'starting',stalled:'<span class=\"bad\">STALLED - check the live_alerts.py window</span>',\n    offline:'<span class=\"bad\">OFFLINE - start python live_alerts.py</span>',market_closed:'market closed'};\n  const hb=a.heartbeat||{};\n  eng.innerHTML='Engine: <b>'+(labels[a.engine]||a.engine)+'</b>'+\n    (hb.last_cycle?' · last cycle '+hb.last_cycle+' · '+hb.checked+' checked, '+hb.failed+' failed':'')+\n    (a.heartbeat_age_seconds!=null?' · '+a.heartbeat_age_seconds+'s ago':'')+(a.error&&a.engine!=='running'?' · '+a.error:'');\n  const act=(a.active_setups||[]);\n  mark={};\n  act.forEach(s=>{ const k=s.silent?'WATCH':'SETUP'; mark[s.stock]={kind:k,text:(s.silent?'EARLY WATCH (not alerted) ':'SETUP ')+s.side+' '+hm(s.spot_time)+' · watching '+s.strike+' '+s.type+' · until '+hm(s.expires_at)}; });\n  const entries=(a.events||[]).filter(e=>e.kind==='ENTRY');\n  tvLearn(a);\n  entries.forEach(e=>{ mark[e.stock]={kind:'ENTRY',text:'ENTRY '+hm(e.time)+' · '+e.option+' @ ₹'+e.entry+' · SL ₹'+e.stop+' · T ₹'+e.target}; });\n  const hidden=act.filter(s=>!shown.has(s.stock));\n  document.getElementById('act').innerHTML=hidden.map(s=>'<span class=\"pill\"'+(s.option?' data-opt=\"'+s.option+'\"':' data-sym=\"'+s.stock+'\"')+'>SETUP '+s.stock+' '+s.side+' · watching '+s.strike+' '+s.type+' · until '+hm(s.expires_at)+'</span>').join('');\n  document.getElementById('evs').innerHTML=entries.length?entries.slice().reverse().map(e=>\n    '<div class=\"ev\" data-opt=\"'+(e.option||'')+'\" title=\"Open option chart on TradingView\"><div class=\"top\"><span class=\"t\">'+hm(e.time)+'</span><span class=\"badge b-ENTRY\">ENTRY</span><b>'+\n    e.stock+' · '+e.option+'</b></div><div class=\"d\">Entry ₹'+e.entry+' · SL ₹'+e.stop+' · Target ₹'+e.target+'</div></div>'\n  ).join(''):'<div class=\"ev\" style=\"color:var(--mut)\">No entries yet today.</div>';\n  let fresh=false;\n  (a.events||[]).forEach(e=>{ if(!seen.has(e.id)){ seen.add(e.id); if(!firstLoad && (e.kind==='ENTRY'||e.kind==='SETUP')) fresh=true; } });\n  if(fresh){ beep(); document.title='● New alert - NSE Top Movers'; setTimeout(()=>document.title='NSE Top Movers',15000); }\n  firstLoad=false;\n}\nfunction renderBreadth(b){ const el=document.getElementById('brb');\n  if(!b){ el.className='brs'; el.textContent='breadth unavailable this refresh'; return; }\n  const t=b.total||1, ap=b.advances/t*100, dp=b.declines/t*100;\n  el.className='';\n  el.innerHTML='<div class=\"bar\"><i class=\"a\" style=\"width:'+ap+'%\"></i><i style=\"width:'+(100-ap-dp)+'%\"></i><i class=\"d\" style=\"width:'+dp+'%\"></i></div>'+\n   '<div class=\"brt\"><span class=\"up\">Advances <b>'+b.advances+'</b></span><span class=\"brs\">Unchanged '+b.unchanged+(b.adRatio!=null?' · A/D '+b.adRatio:'')+'</span><span class=\"dn\">Declines <b>'+b.declines+'</b></span></div>'+\n   '<div class=\"brs\" style=\"margin-top:4px\">'+b.source+' · '+b.total+' stocks</div>'; }\nlet lastD=null;\nfunction renderStocks(){ if(!lastD) return; shown=new Set();\n  document.getElementById('g').innerHTML=block(lastD.top_gainers,'up');\n  document.getElementById('l').innerHTML=block(lastD.top_losers,'dn'); }\nasync function tick(){\n  let a={engine:'offline',error:'alerts endpoint unreachable',events:[],active_setups:[]};\n  try{ a=await (await fetch('/webhook/nse-alerts',{cache:'no-store'})).json(); }catch(e){}\n  try{\n    const d=await (await fetch('/webhook/nse-top-movers',{cache:'no-store'})).json(); lastD=d;\n    const L=d.liquidity||{};\n    document.getElementById('meta').textContent=d.updated_at?(d.status+' · '+new Date(d.updated_at).toLocaleTimeString('en-IN')+(d.fno_filter?(String(d.fno_filter).startsWith('on')?' · options-only':' · all stocks (F&O list missing)'):'')+\n      (d.source==='angel'?' · sectors: Angel One':' · sectors: NSE indices')+(L.max_spread_pct!=null?' · ITM spread ≤ '+L.max_spread_pct+'%':'')+((L.errors||[]).length?' · ⚠ option-chain check failing':'')+(String(L.turnover_filter||'').startsWith('auto-off')?' · ⚠ turnover filter off':'')):('no data yet · '+(d.error||'run the scrape once'));\n    renderBreadth(d.breadth);\n  }catch(e){document.getElementById('meta').textContent='offline';}\n  try{ renderStocks(); renderAlerts(a); renderStocks(); }catch(e){}\n}\ntick(); setInterval(tick,5000);\n</script></body></html>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "c1062fa7-19c8-48ba-aedf-0402e03b2ecb",
+      "name": "Respond HTML Dashboard",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) F&O breadth: advancers / decliners / unchanged across all F&O stocks\n// 2) Per top sector: keep the top N movers whose ATM option is liquid\n//      stage 1: stock turnover >= minTurnoverCr (auto-disables if units look wrong)\n//      stage 2: nearest-ITM option spread <= maxSpreadPct (same strike live_alerts.py trades) (CE for gaining sectors, PE for losing)\n// 3) A stock is shown once: the stronger sector keeps it, the next liquid stock fills the slot\n// Option-chain verdicts are cached (workflow static data) so each 60s run makes few NSE calls.\nconst m = JSON.parse(JSON.stringify($input.first().json));\nconst cfg = $('Config').first().json;\nconst cookie = $('Extract Cookie').first().json.cookie;\nconst fnoInfo = $('Parse F&O List').first().json;\nconst fno = Array.isArray(fnoInfo.fno) ? new Set(fnoInfo.fno) : null;\n\nconst N_STOCKS = Number(cfg.topStocks) || 3;\nconst MAX_SPREAD = Number(cfg.maxSpreadPct) || 2;\nconst MIN_TOV_CR = Number(cfg.minTurnoverCr) || 0;\nconst CACHE_MS = (Number(cfg.liqCacheMin) || 15) * 60000;\nconst ERR_CACHE_MS = 2 * 60000;\nconst MAX_NEW = Number(cfg.maxNewChecks) || 12;\nconst SHOW_UNCHECKED_ON_ERROR = true; // endpoint failure != illiquid; show the stock flagged \"unchecked\"\nconst GAP_MS = 300;\n\nconst http = this.helpers;\nconst BASE = 'https://www.nseindia.com';\nconst HEADERS = {\n  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',\n  'Accept': 'application/json, text/plain, */*',\n  'Accept-Language': 'en-US,en;q=0.9',\n  'Referer': 'https://www.nseindia.com/option-chain',\n  'Cookie': cookie,\n};\nconst sleep = ms => new Promise(r => setTimeout(r, ms));\nasync function get(path) {\n  const out = await http.httpRequest({ method: 'GET', url: BASE + path, headers: HEADERS, json: true, timeout: 12000 });\n  await sleep(GAP_MS);\n  return typeof out === 'string' ? JSON.parse(out) : out;\n}\n\nconst num = v => { if (v == null) return null; const t = String(v).replace(/,/g, '').trim(); if (t === '' || t === '-') return null; const x = Number(t); return Number.isFinite(x) ? x : null; };\nconst pick = (o, keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return undefined; };\nconst SYM = ['symbol', 'Symbol', 'SYMBOL', 'sym', 'tradingSymbol', 'identifier'];\nconst PCT = ['pChange', 'pchange', 'perChange', 'percentChange', 'pctChange', 'changePercent', 'pChg', 'per_change'];\nfunction findRows(d, depth) {\n  if (depth > 5 || d == null) return null;\n  if (typeof d === 'string') { try { return findRows(JSON.parse(d), depth + 1); } catch (e) { return null; } }\n  if (Array.isArray(d)) {\n    if (d.length && typeof d[0] === 'object' && d[0] && pick(d[0], SYM) !== undefined) return d;\n    for (const x of d) { const r = findRows(x, depth + 1); if (r) return r; }\n    return null;\n  }\n  if (typeof d === 'object') { for (const k of Object.keys(d)) { const r = findRows(d[k], depth + 1); if (r) return r; } }\n  return null;\n}\n\n// ---------------- 1. F&O breadth ----------------\nlet breadth = null;\nconst FNO_NAME = 'SECURITIES IN F&O';\nconst breadthPaths = [\n  '/api/NextApi/apiClient/marketWatchApi?functionName=getIndicesData&symbol=' + encodeURIComponent(FNO_NAME),\n  '/api/equity-stockIndices?index=' + encodeURIComponent(FNO_NAME),\n];\nfor (const p of breadthPaths) {\n  try {\n    const rows = findRows(await get(p), 0);\n    if (!rows || rows.length < 50) continue;\n    let list = rows\n      .filter(x => x.priority !== 1 && String(pick(x, SYM)).toUpperCase() !== FNO_NAME)\n      .map(x => ({ s: String(pick(x, SYM)).toUpperCase(), p: num(pick(x, PCT)) }))\n      .filter(x => x.p != null);\n    if (fno) { const f = list.filter(x => fno.has(x.s)); if (f.length > list.length * 0.8) list = f; }\n    const adv = list.filter(x => x.p > 0).length, dec = list.filter(x => x.p < 0).length;\n    breadth = { source: 'F&O stocks', advances: adv, declines: dec, unchanged: list.length - adv - dec, total: list.length };\n    break;\n  } catch (e) { /* try next endpoint */ }\n}\nif (!breadth) { // fallback: NIFTY 500 breadth straight from allIndices (already fetched)\n  const all = ($('Fetch allIndices').first().json || {}).data || [];\n  const n5 = all.find(x => String(x.index).toUpperCase() === 'NIFTY 500');\n  if (n5) {\n    const adv = num(n5.advances) || 0, dec = num(n5.declines) || 0, unch = num(n5.unchanged) || 0;\n    breadth = { source: 'NIFTY 500 (F&O list fetch failed)', advances: adv, declines: dec, unchanged: unch, total: adv + dec + unch };\n  }\n}\nif (breadth) {\n  breadth.adRatio = breadth.declines ? Math.round(breadth.advances / breadth.declines * 100) / 100 : null;\n  breadth.advPct = breadth.total ? Math.round(breadth.advances / breadth.total * 1000) / 10 : null;\n}\n\n// ---------------- 2. Option liquidity (stage 2) ----------------\nconst store = $getWorkflowStaticData('global');\nstore.liq = store.liq || {};\nfor (const k of Object.keys(store.liq)) if (Date.now() - store.liq[k].t > CACHE_MS) delete store.liq[k];\n\nconst BID = ['bidprice', 'bidPrice', 'buyPrice1', 'bestBid'];\nconst ASK = ['askPrice', 'askprice', 'sellPrice1', 'bestAsk'];\nconst BQ = ['bidQty', 'buyQuantity1', 'bidQuantity'];\nconst AQ = ['askQty', 'sellQuantity1', 'askQuantity'];\n\n// Same expiry rule as live_alerts.py: roll to next month when <= 3 sessions remain\nconst MIN_SESSIONS_TO_EXPIRY = 3;\nconst MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };\nfunction parseExp(s) { const m = /^(\\d{1,2})-([A-Za-z]{3})-(\\d{4})$/.exec(String(s)); return m ? new Date(Date.UTC(+m[3], MON[m[2]], +m[1])) : null; }\nfunction sessionsLeft(exp) {\n  const ist = new Date(Date.now() + 5.5 * 3600000);\n  let d = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate())), n = 0;\n  while (d < exp) { d = new Date(d.getTime() + 86400000); const w = d.getUTCDay(); if (w !== 0 && w !== 6) n++; }\n  return n;\n}\nfunction pickExpiry(list) {\n  const ex = (list || []).map(s => ({ s, d: parseExp(s) })).filter(x => x.d).sort((a, b) => a.d - b.d);\n  if (!ex.length) return (list || [])[0];\n  return (sessionsLeft(ex[0].d) <= MIN_SESSIONS_TO_EXPIRY && ex.length > 1) ? ex[1].s : ex[0].s;\n}\n\nasync function chainFor(sym) {\n  const s = encodeURIComponent(sym);\n  try { // current NSE flow: contract-info gives expiries, v3 gives the chain for one expiry\n    const info = await get('/api/option-chain-contract-info?symbol=' + s);\n    const exp = pickExpiry(info.expiryDates || (info.records || {}).expiryDates);\n    if (exp) {\n      const c = await get('/api/option-chain-v3?type=Equity&symbol=' + s + '&expiry=' + encodeURIComponent(exp));\n      if (c && (c.records || c.filtered)) return { c, exp, src: 'v3' };\n    }\n  } catch (e) { /* fall through to legacy */ }\n  const c = await get('/api/option-chain-equities?symbol=' + s);\n  return { c, exp: pickExpiry((c.records || {}).expiryDates), src: 'legacy' };\n}\n\nasync function check(sym, side) {\n  const { c, exp, src } = await chainFor(sym);\n  const rec = c.records || {};\n  let rows = rec.data || (c.filtered && c.filtered.data) || [];\n  const expOf = r => r.expiryDate || r.expiryDates;\n  if (exp && rows.some(expOf)) rows = rows.filter(r => expOf(r) === exp);\n  rows = rows.filter(r => r[side]);\n  const spot = num(rec.underlyingValue) ?? (rows.length ? num(rows[0][side].underlyingValue) : null);\n  if (!rows.length || !spot) throw new Error('empty chain');\n  // Nearest ITM, exactly as live_alerts.py choose_option(): CE strike strictly below spot, PE strictly above\n  const itm = rows.filter(r => side === 'CE' ? r.strikePrice < spot : r.strikePrice > spot);\n  if (!itm.length) throw new Error('no ITM strike');\n  const atm = itm.reduce((a, b) => (side === 'CE' ? b.strikePrice > a.strikePrice : b.strikePrice < a.strikePrice) ? b : a);\n  const leg = atm[side];\n  const bid = num(pick(leg, BID)), ask = num(pick(leg, ASK));\n  const bq = num(pick(leg, BQ)), aq = num(pick(leg, AQ));\n  const base = { side, strike: atm.strikePrice, expiry: exp, src };\n  if (!(bid > 0 && ask > 0)) return { ...base, ok: false, reason: 'no two-sided quote' };\n  const spreadPct = Math.round((ask - bid) / ((ask + bid) / 2) * 10000) / 100;\n  const depthOk = !(bq === 0 || aq === 0);\n  const ok = spreadPct <= MAX_SPREAD && depthOk;\n  return { ...base, ok, bid, ask, spreadPct, reason: ok ? 'ok' : (spreadPct > MAX_SPREAD ? 'wide spread' : 'thin depth') };\n}\n\nlet newChecks = 0;\nconst liqErrors = [];\nasync function liquidity(sym, side) {\n  const key = sym + ':' + side;\n  const hit = store.liq[key];\n  if (hit && Date.now() - hit.t < (hit.v.error ? ERR_CACHE_MS : CACHE_MS)) return hit.v;\n  if (newChecks >= MAX_NEW) return { pending: true };\n  newChecks++;\n  let v;\n  try { v = await check(sym, side); }\n  catch (e) { v = { ok: false, error: true, side, reason: 'check failed: ' + String(e.message || e).slice(0, 80) }; liqErrors.push(sym + ' ' + v.reason); }\n  store.liq[key] = { t: Date.now(), v };\n  return v;\n}\n\n// ---------------- 3. Turnover pre-filter (stage 1) ----------------\nconst allCands = [...m.top_gainers, ...m.top_losers].flatMap(x => x.candidates || []);\nconst withTov = allCands.filter(x => x.turnover != null);\nlet tovState = 'off (no turnover field)';\nlet tovOn = false;\nif (MIN_TOV_CR > 0 && withTov.length) {\n  const pass = withTov.filter(x => x.turnover / 1e7 >= MIN_TOV_CR).length; // assumes turnover in ₹\n  if (pass < withTov.length * 0.2) tovState = `auto-off: only ${pass}/${withTov.length} pass — check units of \"${m.turnover_field}\"`;\n  else { tovOn = true; tovState = `on (>= ₹${MIN_TOV_CR} cr)`; }\n}\n\n// ---------------- 4. Pick top N liquid per sector ----------------\nconst used = new Set();\nconst ordered = [...m.top_gainers.map(x => [x, 'CE']), ...m.top_losers.map(x => [x, 'PE'])]; // strongest first\nfor (const [idx, side] of ordered) {\n  if (!idx.candidates) { idx.stocks = null; delete idx.candidates; continue; }\n  const picks = [], rejected = [];\n  let pending = 0;\n  for (const s of idx.candidates) {\n    if (picks.length >= N_STOCKS) break;\n    if (used.has(s.symbol)) continue;\n    if (tovOn && s.turnover != null && s.turnover / 1e7 < MIN_TOV_CR) { rejected.push({ symbol: s.symbol, reason: 'low turnover' }); continue; }\n    const v = await liquidity(s.symbol, side);\n    if (v.pending) { pending++; continue; }\n    if (v.ok) { picks.push({ ...s, opt: { side, strike: v.strike, spreadPct: v.spreadPct } }); used.add(s.symbol); }\n    else if (v.error && SHOW_UNCHECKED_ON_ERROR) { picks.push({ ...s, opt: { side, unchecked: true } }); used.add(s.symbol); }\n    else rejected.push({ symbol: s.symbol, reason: v.reason, spreadPct: v.spreadPct });\n  }\n  idx.stocks = picks;\n  idx.rejected = rejected.slice(0, 8);\n  idx.pending = pending;\n  delete idx.candidates;\n}\n\nm.breadth = breadth;\nm.liquidity = {\n  max_spread_pct: MAX_SPREAD,\n  turnover_filter: tovState,\n  new_checks_this_run: newChecks,\n  cached_verdicts: Object.keys(store.liq).length,\n  errors: liqErrors.slice(0, 5),\n};\nreturn [{ json: m }];\n"
+      },
+      "id": "8a18dccd-d32a-4f5c-b851-6b31d450e6b4",
+      "name": "Liquidity & Breadth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        208
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 60s (forever)": {
+      "main": [
+        [
+          {
+            "node": "Market Hours Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Market Hours Guard": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually (ignores guard)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Get Cookies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Cookies": {
+      "main": [
+        [
+          {
+            "node": "Extract Cookie",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Cookie": {
+      "main": [
+        [
+          {
+            "node": "Fetch allIndices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch allIndices": {
+      "main": [
+        [
+          {
+            "node": "Top Sectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read F&O List": {
+      "main": [
+        [
+          {
+            "node": "Parse F&O List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse F&O List": {
+      "main": [
+        [
+          {
+            "node": "Build Constituent Requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Constituent Requests": {
+      "main": [
+        [
+          {
+            "node": "Fetch Constituents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Constituents": {
+      "main": [
+        [
+          {
+            "node": "Attach Stocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Stocks": {
+      "main": [
+        [
+          {
+            "node": "Liquidity & Breadth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To JSON File": {
+      "main": [
+        [
+          {
+            "node": "Write latest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /nse-top-movers": {
+      "main": [
+        [
+          {
+            "node": "Read latest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read latest": {
+      "main": [
+        [
+          {
+            "node": "Add Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Status": {
+      "main": [
+        [
+          {
+            "node": "Respond JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /nse-live": {
+      "main": [
+        [
+          {
+            "node": "Respond HTML Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /nse-alerts": {
+      "main": [
+        [
+          {
+            "node": "Read alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read alerts": {
+      "main": [
+        [
+          {
+            "node": "Alerts Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerts Status": {
+      "main": [
+        [
+          {
+            "node": "Respond Alerts JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top Sectors": {
+      "main": [
+        [
+          {
+            "node": "Read F&O List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liquidity & Breadth": {
+      "main": [
+        [
+          {
+            "node": "To JSON File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "fdf68ae8-0869-4eb9-a754-8afaf1822a28",
+  "meta": {
+    "instanceId": "66d90a9c450b4830a5ffb0348b88de649297ccd7a1a19bbb6a98a12e6392ec82"
+  },
+  "nodeGroups": [],
+  "id": "XSRrIxUai45hvNyy",
+  "tags": []
+}

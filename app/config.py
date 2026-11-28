@@ -55,12 +55,20 @@ class Settings:
         return os.getenv("OPENING_SCAN_TIME", "09:15").strip()
 
     @property
+    def entry_cutoff_time(self):
+        return os.getenv("ENTRY_CUTOFF_TIME", "15:00").strip()
+
+    @property
+    def bar_close_delay_seconds(self):
+        return int(os.getenv("BAR_CLOSE_DELAY_SECONDS", "15"))
+
+    @property
     def scan_interval_minutes(self):
         return int(os.getenv("SCAN_INTERVAL_MINUTES", "5"))
 
     @property
     def candle_warmup_days(self):
-        return int(os.getenv("CANDLE_WARMUP_DAYS", "10"))
+        return int(os.getenv("CANDLE_WARMUP_DAYS", "45"))
 
     @property
     def top_sectors(self):
@@ -75,6 +83,22 @@ class Settings:
         return int(os.getenv("TOP_GAINERS_LOSERS", "5"))
 
     @property
+    def min_turnover_cr(self):
+        return float(os.getenv("MIN_TURNOVER_CR", "25.0"))
+
+    @property
+    def setup_watch_minutes(self):
+        return int(os.getenv("SETUP_WATCH_MINUTES", "60"))
+
+    @property
+    def breadth_gate_default(self):
+        return os.getenv("BREADTH_GATE_DEFAULT", "true").lower() == "true"
+
+    @property
+    def oi_near_atm_strikes(self):
+        return int(os.getenv("OI_NEAR_ATM_STRIKES", "3"))
+
+    @property
     def max_option_spread_pct(self):
         return float(os.getenv("MAX_OPTION_SPREAD_PCT", "2.0"))
 
@@ -85,6 +109,10 @@ class Settings:
     @property
     def min_option_oi(self):
         return int(os.getenv("MIN_OPTION_OI", "1"))
+
+    @property
+    def nse_scrape_enabled(self):
+        return os.getenv("NSE_SCRAPE_ENABLED", "true").lower() == "true"
 
     @property
     def host(self):

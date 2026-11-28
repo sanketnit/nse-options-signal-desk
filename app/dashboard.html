@@ -1,398 +1,985 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Angel One NSE F&O Scanner</title>
-    <style>
-      :root {
-        font-family: Inter, system-ui, Arial, sans-serif;
-        color: #172033;
-        background: #f4f6fa;
-      }
-      body {
-        margin: 0;
-        padding: 24px;
-      }
-      main {
-        max-width: 1180px;
-        margin: auto;
-      }
-      header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
-      h1 {
-        margin: 0;
-        font-size: 24px;
-      }
-      .muted {
-        color: #687386;
-        font-size: 13px;
-      }
-      button {
-        border: 0;
-        border-radius: 9px;
-        padding: 10px 15px;
-        background: #172033;
-        color: white;
-        cursor: pointer;
-        margin-left: 6px;
-      }
-      .cards {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        margin: 22px 0;
-      }
-      .card,
-      .panel {
-        background: white;
-        border: 1px solid #e5e9f0;
-        border-radius: 14px;
-        padding: 16px;
-      }
-      .metric {
-        font-size: 28px;
-        font-weight: 750;
-        margin-top: 5px;
-      }
-      .green {
-        color: #13834b;
-      }
-      .red {
-        color: #c33d47;
-      }
-      .columns {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 14px;
-      }
-      .sector {
-        border-top: 1px solid #edf0f4;
-        padding: 12px 0;
-      }
-      .sector:first-child {
-        border-top: 0;
-      }
-      .sectorhead,
-      .stock {
-        display: flex;
-        justify-content: space-between;
-      }
-      .sectorhead {
-        font-weight: 700;
-      }
-      .stock {
-        padding: 5px 0;
-        font-size: 14px;
-      }
-      .pill {
-        font-size: 11px;
-        padding: 4px 8px;
-        border-radius: 99px;
-        background: #eef2f7;
-      }
-      .warning {
-        background: #fff8e6;
-        border: 1px solid #f1dfae;
-        padding: 12px;
-        border-radius: 10px;
-        margin: 16px 0;
-        font-size: 13px;
-      }
-      .side-gainer {
-        color: #13834b;
-      }
-      .side-loser {
-        color: #c33d47;
-      }
-      input {
-        border: 1px solid #d5dbe6;
-        border-radius: 8px;
-        padding: 8px 10px;
-        margin-right: 6px;
-      }
-      @media (max-width: 750px) {
-        .cards {
-          grid-template-columns: repeat(2, 1fr);
-        }
-        .columns {
-          grid-template-columns: 1fr;
-        }
-        body {
-          padding: 14px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <header>
-        <div>
-          <h1>Angel One NSE F&O Scanner</h1>
-          <div class="muted">
-            09:15 shortlist · Spot→option · 5-minute Pine · Read-only
-          </div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NSE Stock Options Signal Terminal</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131822;
+      --surface-2: #19202e;
+      --border: #252f42;
+      --fg: #e7edf7;
+      --muted: #8b97ad;
+      --up: #22c55e;
+      --up-bg: rgba(34, 197, 94, 0.14);
+      --dn: #ef4444;
+      --dn-bg: rgba(239, 68, 68, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --accent: #38bdf8;
+      --accent-bg: rgba(56, 189, 248, 0.14);
+      --chip: #1e2636;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.45 var(--sans);
+      padding: 20px;
+    }
+    main { max-width: 1260px; margin: 0 auto; }
+    .num { font-variant-numeric: tabular-nums; font-family: var(--mono); }
+    .up { color: var(--up); }
+    .dn { color: var(--dn); }
+    .warn { color: var(--warn); }
+    .accent { color: var(--accent); }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .brand .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--surface-2);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #222c40; border-color: #3a4a66; }
+    button.primary { background: var(--accent); color: #05131f; border-color: var(--accent); }
+    button.primary:hover { background: #67d0fc; }
+    button.active-on { background: var(--up-bg); color: var(--up); border-color: rgba(34,197,94,0.45); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--chip);
+      border: 1px solid var(--border);
+    }
+    .pill.live { background: var(--up-bg); color: var(--up); border-color: rgba(34,197,94,0.35); }
+    .pill.demo { background: var(--warn-bg); color: var(--warn); border-color: rgba(245,158,11,0.35); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 10px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab:hover { background: transparent; color: var(--fg); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    /* Breadth Bar */
+    .breadth-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--chip);
+      margin: 10px 0 8px;
+    }
+    .breadth-bar .b-adv { background: var(--up); transition: width 0.3s; }
+    .breadth-bar .b-unch { background: #475569; transition: width 0.3s; }
+    .breadth-bar .b-dec { background: var(--dn); transition: width 0.3s; }
+    .breadth-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .breadth-big { font-size: 20px; font-weight: 800; }
+
+    /* Toggle Switch */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch {
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: #334155;
+      position: relative;
+      transition: background 0.15s;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.15s;
+    }
+    .switch.on { background: var(--up); }
+    .switch.on::after { transform: translateX(16px); }
+
+    /* Sector Accordion */
+    .sec { border-top: 1px solid var(--border); }
+    .sec:first-child { border-top: 0; }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 4px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 700;
+    }
+    .sec-head:hover { background: rgba(255,255,255,0.02); }
+    .caret { display: inline-block; width: 14px; color: var(--muted); transition: transform 0.15s; }
+    .sec.open .caret { transform: rotate(90deg); }
+    .sec-stocks { display: none; padding: 0 0 10px 14px; }
+    .sec.open .sec-stocks { display: block; }
+    .stk-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .stk-row:hover { background: var(--surface-2); }
+    .stk-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .opt-tag { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .opt-tag.unk { color: var(--warn); }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+    }
+    .b-ENTRY { background: var(--up); color: #052e16; }
+    .b-SETUP { background: var(--warn); color: #1c1300; }
+    .b-FROZEN { background: var(--chip); color: var(--muted); border: 1px solid var(--border); }
+    .b-REJECT { background: var(--dn-bg); color: var(--dn); }
+    .b-BUY { background: var(--up-bg); color: var(--up); }
+    .b-SELL { background: var(--dn-bg); color: var(--dn); }
+
+    /* Setups & Entries */
+    .item-row {
+      border-top: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .item-row:first-child { border-top: 0; }
+    .tv-link {
+      font-size: 11px;
+      color: var(--accent);
+      text-decoration: none;
+      border: 1px solid rgba(56,189,248,0.35);
+      background: var(--accent-bg);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tv-link:hover { background: rgba(56,189,248,0.25); }
+
+    /* Chips */
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--chip);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Forms & Tables (Parity Debugger + Backtest) */
+    input, select, textarea {
+      background: var(--surface-2);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: 13px var(--sans);
+    }
+    textarea { width: 100%; font-family: var(--mono); font-size: 12px; min-height: 110px; resize: vertical; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stat-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .table-wrap { overflow-x: auto; max-height: 440px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+    th, td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+    th { position: sticky; top: 0; background: var(--surface-2); color: var(--muted); font-family: var(--sans); font-weight: 700; }
+    th:first-child, td:first-child { text-align: left; }
+    tr.mismatch { background: rgba(239, 68, 68, 0.14); }
+    tr.sig-match { background: rgba(34, 197, 94, 0.10); }
+
+    @media (max-width: 860px) {
+      .grid-2, .grid-4 { grid-template-columns: 1fr; }
+      body { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <h1>NSE Stock Options Signal Terminal</h1>
+      <div class="sub">09:15 4×3 Sector Shortlist · Exact Pine v5 Parity · 60m Armed Setup · Positive OI Filter · Read-Only</div>
+    </div>
+    <div class="actions">
+      <span id="modePill" class="pill">Connecting…</span>
+      <button onclick="scanNow()">Scan Now</button>
+      <button onclick="refreshShortlist()">Re-freeze 09:15</button>
+      <button onclick="runEngine()">Run 5m Cycle</button>
+      <button id="sndBtn" onclick="toggleSound()">Sound: Off</button>
+      <button id="notifBtn" onclick="enableDesktopNotifs()">Desktop Alerts</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="live" onclick="switchTab('live')">Live Scanner &amp; Signals</button>
+    <button class="tab" data-tab="parity" onclick="switchTab('parity')">TradingView Parity Debugger</button>
+    <button class="tab" data-tab="backtest" onclick="switchTab('backtest')">Session Backtest</button>
+  </nav>
+
+  <!-- ==================== TAB 1: LIVE SCANNER & SIGNALS ==================== -->
+  <section id="tab-live" class="view active">
+    <!-- F&O Breadth + Gate Card -->
+    <div class="card">
+      <div class="card-head">
+        <h2>F&amp;O Breadth · Advancers vs Decliners (Directional Gate)</h2>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <span id="biasBadge" class="pill">—</span>
+          <label class="switch-wrap" onclick="toggleBreadthGate()">
+            <span id="gateSwitch" class="switch on"></span>
+            <span id="gateLabel">Directional Gate: ON</span>
+          </label>
         </div>
-        <div>
-          <span id="mode" class="pill">Connecting…</span>
-          <button onclick="scan()">Scan now</button>
-          <button onclick="refreshShortlist()">Refresh shortlist</button>
-          <button onclick="runEngine()">Run engine once</button>
-        </div>
-      </header>
-      <div class="warning">
-        At 09:15 the system freezes only the top 5 stock gainers and top 5 stock
-        losers (not the full universe). Advancers/decliners show market side.
-        Spot BUY/SELL (signal close) maps to ITM CE/PE; the option must print
-        its own BUY and pass basic OI/liquidity. Demo mode uses sample scan
-        data. No orders are placed.
       </div>
-      <section class="cards">
-        <div class="card">
-          <div class="muted">Advancers</div>
-          <div id="adv" class="metric green">—</div>
+      <div id="breadthBody" class="muted">Loading breadth…</div>
+    </div>
+
+    <!-- 4x3 Sectors -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="up">Top 4 Gaining Sectors · BUY → ITM CE</h2>
+          <span class="muted">Click stock for TradingView option chart</span>
         </div>
-        <div class="card">
-          <div class="muted">Decliners</div>
-          <div id="dec" class="metric red">—</div>
+        <div id="gainingSectors" class="muted">Loading…</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="dn">Top 4 Losing Sectors · SELL → ITM PE</h2>
+          <span class="muted">Click stock for TradingView option chart</span>
         </div>
-        <div class="card">
-          <div class="muted">Unchanged</div>
-          <div id="unch" class="metric">—</div>
+        <div id="losingSectors" class="muted">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Active Armed Setups & Confirmed Entries -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="warn">Active Armed Setups (60m Watch Window)</h2>
+          <span id="armedCount" class="pill">0 armed</span>
         </div>
-        <div class="card">
-          <div class="muted">Market bias</div>
-          <div id="bias" class="metric">—</div>
+        <div id="armedSetups" class="muted">No active setups armed right now.</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="up">Confirmed Entry Alerts (FINAL_ALERT)</h2>
+          <span id="entryCount" class="pill">0 today</span>
         </div>
-      </section>
-      <div class="muted" id="meta">No scan loaded yet.</div>
-      <section class="columns">
-        <div class="panel">
-          <h3 class="green">Top 5 gainers</h3>
-          <div id="gainers">—</div>
+        <div id="finalAlerts" class="muted">No confirmed entries yet today.</div>
+      </div>
+    </div>
+
+    <!-- Frozen Shortlist & Engine Audit -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Frozen 09:15 Strategy Shortlist &amp; Engine Health</h2>
+        <span id="engineHeartbeat" class="muted">Checking engine…</span>
+      </div>
+      <div id="shortlistMeta" class="muted" style="margin-bottom:8px">Loading shortlist…</div>
+      <div id="shortlistChips" class="chip-wrap" style="margin-bottom:14px"></div>
+      <h2 style="margin-bottom:8px">Recent Engine Events</h2>
+      <div id="recentEvents" class="muted">No events recorded yet.</div>
+    </div>
+    <div id="scanMeta" class="muted"></div>
+  </section>
+
+  <!-- ==================== TAB 2: TRADINGVIEW PARITY DEBUGGER ==================== -->
+  <section id="tab-parity" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>TradingView CSV vs Angel One Bar-by-Bar Parity Debugger</h2>
+        <span class="muted">Verify 0.0000 EMA math parity and pinpoint exact OHLCV / Volume / Signal deltas</span>
+      </div>
+      <p class="muted" style="margin-top:0">
+        1. On TradingView (5m chart with your Pine Script loaded), click <b>Export chart data → ISO/Unix CSV</b>.<br/>
+        2. Upload or paste the CSV below. Optionally check <b>Fetch live Angel One candles</b> (in LIVE mode) or upload a second Angel CSV to compare bar-by-bar.
+      </p>
+      <div class="form-row">
+        <label class="muted">TradingView CSV File: <input id="tvFile" type="file" accept=".csv,.txt" onchange="loadFileInto('tvFile','tvCsv')" /></label>
+        <label class="muted">Optional Angel CSV: <input id="agFile" type="file" accept=".csv,.txt" onchange="loadFileInto('agFile','agCsv')" /></label>
+      </div>
+      <textarea id="tvCsv" placeholder="Paste TradingView 5m CSV here (time,open,high,low,close,Volume[,EMA 5,EMA 10,EMA 31])…"></textarea>
+      <div class="form-row">
+        <input id="paritySymbol" placeholder="Symbol (e.g. RELIANCE or RELIANCE26NOV261440CE)" style="min-width:260px" />
+        <select id="parityExchange">
+          <option value="NSE">NSE (Spot Equity)</option>
+          <option value="NFO">NFO (Option Contract)</option>
+        </select>
+        <label class="switch-wrap">
+          <input id="fetchAngelChk" type="checkbox" /> Fetch live Angel One candles
+        </label>
+        <button class="primary" onclick="runParityDiff()">Run Parity Diff</button>
+      </div>
+      <details style="margin-top:6px">
+        <summary class="muted" style="cursor:pointer">Or paste Angel One CSV manually (offline comparison)</summary>
+        <textarea id="agCsv" style="margin-top:8px" placeholder="Optional Angel One CSV (timestamp,open,high,low,close,volume)…"></textarea>
+      </details>
+    </div>
+
+    <div id="parityResults" style="display:none">
+      <div class="grid-4" id="paritySummary" style="margin-bottom:16px"></div>
+      <div class="card" id="parityMismatchesCard">
+        <div class="card-head">
+          <h2 class="dn">Signal Mismatches &amp; Root-Cause Diagnosis</h2>
         </div>
-        <div class="panel">
-          <h3 class="red">Top 5 losers</h3>
-          <div id="losers">—</div>
+        <div id="parityMismatches" class="muted">None</div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Bar-by-Bar Comparison Table (Latest Bars)</h2>
+          <span id="parityMeta" class="muted"></span>
         </div>
-      </section>
-      <section class="panel" style="margin-top: 14px">
-        <h3>Today’s strategy shortlist</h3>
-        <div id="shortlist" class="muted">Loading…</div>
-      </section>
-      <section class="panel" style="margin-top: 14px">
-        <h3>Final entry alerts</h3>
-        <div id="alerts" class="muted">Loading…</div>
-      </section>
-      <section class="panel" style="margin-top: 14px">
-        <h3>Spot-to-option engine</h3>
-        <div id="engine" class="muted">Loading strategy status…</div>
-        <div id="events" style="margin-top: 10px">
-          No signal events recorded yet.
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp (IST)</th>
+                <th>TV Close</th>
+                <th>Angel Close</th>
+                <th>ΔClose</th>
+                <th>ΔHigh / ΔLow</th>
+                <th>TV Vol</th>
+                <th>Angel Vol</th>
+                <th>TV EMA31</th>
+                <th>Angel EMA31</th>
+                <th>ΔEMA31</th>
+                <th>TV Sig</th>
+                <th>Angel Sig</th>
+              </tr>
+            </thead>
+            <tbody id="parityTbody"></tbody>
+          </table>
         </div>
-      </section>
-      <section class="panel" style="margin-top: 14px">
-        <h3>Session backtest</h3>
-        <div class="muted">
-          Runs against cached candles under data/replay/ (download first with
-          scripts/download_market_data.py).
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: SESSION BACKTEST ==================== -->
+  <section id="tab-backtest" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>Historical Session Backtest (Cached Replay)</h2>
+        <span class="muted">Uses candles in data/replay/ (download via scripts/download_market_data.py)</span>
+      </div>
+      <div class="form-row">
+        <input id="btDate" type="date" />
+        <input id="btSymbols" placeholder="Optional symbols (e.g. RELIANCE,INFY)" style="min-width:240px" />
+        <label class="switch-wrap"><input id="btSynth" type="checkbox" checked /> Synthetic liquidity</label>
+        <button class="primary" onclick="runBacktest()">Run Backtest</button>
+      </div>
+      <pre id="btOut" class="muted num" style="white-space:pre-wrap;margin-top:12px">Pick a session date to run replay.</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const openSectors = new Set();
+const seenEventIds = new Set();
+let firstLoad = true;
+let soundEnabled = false;
+let audioCtx = null;
+let breadthGateOn = true;
+let latestScan = null;
+let latestShortlist = null;
+let latestSetups = [];
+let latestEntries = [];
+
+const TV_MON = {JAN:'01',FEB:'02',MAR:'03',APR:'04',MAY:'05',JUN:'06',JUL:'07',AUG:'08',SEP:'09',OCT:'10',NOV:'11',DEC:'12'};
+const TV_ANGEL = /^([A-Z][A-Z0-9&\-]*?)(\d{2})(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(\d{2})(\d+(?:\.\d+)?)(CE|PE)$/;
+
+function pct(v) {
+  if (v == null || isNaN(v)) return '—';
+  const n = Number(v);
+  return (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+}
+function hm(iso) {
+  if (!iso) return '';
+  try { return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }); }
+  catch { return String(iso).slice(11, 16); }
+}
+function tvSym(s) { return String(s || '').replace(/[&\-]/g, '_'); }
+function tvUrl(sym) { return 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(sym); }
+function tvOptionUrl(optionSymbol, fallbackUnderlying) {
+  const m = TV_ANGEL.exec(String(optionSymbol || '').toUpperCase());
+  if (m) {
+    const code = 'NSE:' + tvSym(m[1]) + m[4] + TV_MON[m[3]] + m[2] + (m[6] === 'CE' ? 'C' : 'P') + m[5];
+    return tvUrl(code);
+  }
+  return fallbackUnderlying ? tvUrl('NSE:' + tvSym(fallbackUnderlying)) : null;
+}
+function tvUrlForStock(stock) {
+  const opt = stock.opt || {};
+  if (opt.option_symbol) return tvOptionUrl(opt.option_symbol, stock.symbol);
+  if (opt.expiry && opt.strike && opt.side) {
+    const parts = String(opt.expiry).split('-'); // YYYY-MM-DD
+    if (parts.length === 3) {
+      const yy = parts[0].slice(2), mm = parts[1], dd = parts[2];
+      const strikeStr = Number.isInteger(Number(opt.strike)) ? String(Number(opt.strike)) : String(opt.strike);
+      return tvUrl('NSE:' + tvSym(stock.symbol) + yy + mm + dd + (opt.side === 'CE' ? 'C' : 'P') + strikeStr);
+    }
+  }
+  return tvUrl('NSE:' + tvSym(stock.symbol));
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'tab-' + name));
+}
+
+function beep() {
+  if (!soundEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 880; g.gain.value = 0.08;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.25);
+  } catch {}
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById('sndBtn');
+  btn.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+  btn.classList.toggle('active-on', soundEnabled);
+  if (soundEnabled) beep();
+}
+
+function enableDesktopNotifs() {
+  if (!('Notification' in window)) { alert('Desktop notifications not supported in this browser.'); return; }
+  Notification.requestPermission().then(p => {
+    const btn = document.getElementById('notifBtn');
+    btn.textContent = p === 'granted' ? 'Desktop: On' : 'Desktop: Blocked';
+    btn.classList.toggle('active-on', p === 'granted');
+  });
+}
+
+function notifyBrowser(title, body) {
+  beep();
+  document.title = '● ' + title;
+  setTimeout(() => { document.title = 'NSE Stock Options Signal Terminal'; }, 15000);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(title, { body }); } catch {}
+  }
+}
+
+async function toggleBreadthGate() {
+  try {
+    const r = await fetch('/api/settings/breadth-gate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: !breadthGateOn }),
+    });
+    const d = await r.json();
+    breadthGateOn = !!d.enabled;
+    renderBreadthGateUI();
+  } catch (e) { console.error(e); }
+}
+
+function renderBreadthGateUI() {
+  const sw = document.getElementById('gateSwitch');
+  const lbl = document.getElementById('gateLabel');
+  sw.classList.toggle('on', breadthGateOn);
+  lbl.textContent = breadthGateOn ? 'Directional Gate: ON' : 'Directional Gate: OFF (Both Sides)';
+}
+
+function renderBreadth(b) {
+  const el = document.getElementById('breadthBody');
+  const badge = document.getElementById('biasBadge');
+  if (!b) { el.textContent = 'Breadth unavailable.'; badge.textContent = '—'; return; }
+  const total = Math.max(1, Number(b.total || (b.advancers + b.decliners + b.unchanged)));
+  const ap = (b.advancers / total) * 100;
+  const dp = (b.decliners / total) * 100;
+  const up = Math.max(0, 100 - ap - dp);
+  const bias = b.market_bias || 'NEUTRAL';
+  badge.className = 'pill ' + (bias === 'BULLISH' ? 'live' : bias === 'BEARISH' ? 'b-SELL' : '');
+  badge.textContent = bias === 'BULLISH'
+    ? (breadthGateOn ? 'BULLISH · BUY / CE ONLY' : 'BULLISH (Gate Off)')
+    : bias === 'BEARISH'
+      ? (breadthGateOn ? 'BEARISH · SELL / PE ONLY' : 'BEARISH (Gate Off)')
+      : 'NEUTRAL';
+  el.innerHTML = `
+    <div class="breadth-bar">
+      <div class="b-adv" style="width:${ap.toFixed(1)}%"></div>
+      <div class="b-unch" style="width:${up.toFixed(1)}%"></div>
+      <div class="b-dec" style="width:${dp.toFixed(1)}%"></div>
+    </div>
+    <div class="breadth-stats">
+      <span class="up">Advancers <b class="breadth-big num">${b.advancers}</b></span>
+      <span class="muted num">Unchanged ${b.unchanged ?? 0} · A/D ${b.advance_decline_ratio ?? '—'} · ${b.total} stocks (${b.source || 'F&O'})</span>
+      <span class="dn">Declines <b class="breadth-big num">${b.decliners}</b></span>
+    </div>
+  `;
+}
+
+function buildStatusMap() {
+  const map = {};
+  if (latestShortlist && Array.isArray(latestShortlist.stocks)) {
+    latestShortlist.stocks.forEach(s => { map[s.symbol] = { kind: 'FROZEN' }; });
+  }
+  (latestSetups || []).forEach(s => {
+    map[s.underlying] = { kind: 'SETUP', opt: s.option_symbol, text: `Watching ${s.strike} ${s.option_type} until ${hm(s.expires_at)}` };
+  });
+  (latestEntries || []).forEach(e => {
+    const p = e.payload || {};
+    const t = p.trade || {};
+    map[p.underlying || e.underlying] = { kind: 'ENTRY', opt: t.instrument, text: `ENTRY ${t.instrument} @ ₹${t.entry}` };
+  });
+  return map;
+}
+
+function renderSectorColumn(containerId, sectors, colorCls) {
+  const el = document.getElementById(containerId);
+  if (!sectors || !sectors.length) { el.innerHTML = '<div class="muted">No sectors on this side.</div>'; return; }
+  const statusMap = buildStatusMap();
+  el.innerHTML = sectors.map(sec => {
+    const hasActive = (sec.stocks || []).some(s => statusMap[s.symbol] && statusMap[s.symbol].kind !== 'FROZEN');
+    const isOpen = openSectors.has(sec.sector) || hasActive || sectors.length <= 4;
+    const stocksHtml = (sec.stocks || []).map(s => {
+      const st = statusMap[s.symbol];
+      const badge = st ? `<span class="badge b-${st.kind}">${st.kind}</span>` : '';
+      const opt = s.opt;
+      const optHtml = opt
+        ? (opt.unchecked
+            ? `<span class="opt-tag unk">${opt.side} unchecked</span>`
+            : `<span class="opt-tag">${opt.strike} ${opt.side}${opt.spread_pct != null ? ' · ' + Number(opt.spread_pct).toFixed(1) + '%' : ''}</span>`)
+        : '';
+      const url = (st && st.opt) ? tvOptionUrl(st.opt, s.symbol) : tvUrlForStock(s);
+      return `<div class="stk-row" onclick="window.open('${url}','tradingview')" title="Open option chart on TradingView">
+        <div class="stk-left"><b>${s.symbol}</b>${badge}${optHtml}</div>
+        <span class="num ${s.change_pct >= 0 ? 'up' : 'dn'}">${pct(s.change_pct)} · ₹${Number(s.last_price).toFixed(2)}</span>
+      </div>`;
+    }).join('') || '<div class="muted" style="padding:4px 0">No liquid F&amp;O stocks moving this side.</div>';
+
+    return `<div class="sec ${isOpen ? 'open' : ''}" data-sec="${sec.sector}">
+      <div class="sec-head" onclick="toggleSector('${sec.sector.replace(/'/g, "\\'")}', this.parentElement)">
+        <span><span class="caret">▸</span>${sec.sector} <span class="muted">(${sec.constituents ?? (sec.stocks||[]).length})</span></span>
+        <span class="num ${colorCls}">${pct(sec.change_pct)}</span>
+      </div>
+      <div class="sec-stocks">${stocksHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleSector(name, el) {
+  if (el.classList.contains('open')) { openSectors.delete(name); el.classList.remove('open'); }
+  else { openSectors.add(name); el.classList.add('open'); }
+}
+
+function renderSetups(active) {
+  document.getElementById('armedCount').textContent = `${active.length} armed`;
+  const el = document.getElementById('armedSetups');
+  if (!active.length) { el.innerHTML = '<div class="muted">No active setups armed right now.</div>'; return; }
+  el.innerHTML = active.map(s => {
+    const minsLeft = Math.max(0, Math.round((new Date(s.expires_at).getTime() - Date.now()) / 60000));
+    const url = tvOptionUrl(s.option_symbol, s.underlying);
+    return `<div class="item-row">
+      <div>
+        <div><span class="badge b-SETUP">ARMED</span> <span class="badge b-${s.side}">${s.side}</span> <b>${s.underlying}</b> · <span class="num">${s.option_symbol}</span></div>
+        <div class="muted num" style="margin-top:3px">
+          Spot Ref (${s.side==='BUY'?'HIGH':'LOW'}) ₹${s.side==='BUY'?s.spot_signal_high:s.spot_signal_low} · Spot SL ₹${s.spot_stop_price} · Expires ${hm(s.expires_at)} (${minsLeft}m left)
         </div>
-        <div style="margin-top: 10px">
-          <input id="btDate" type="date" />
-          <button onclick="runBacktest()">Run backtest</button>
+      </div>
+      <a class="tv-link" href="${url}" target="tradingview">TV Chart ↗</a>
+    </div>`;
+  }).join('');
+}
+
+function renderEntries(items) {
+  document.getElementById('entryCount').textContent = `${items.length} today`;
+  const el = document.getElementById('finalAlerts');
+  if (!items.length) { el.innerHTML = '<div class="muted">No confirmed entries yet today.</div>'; return; }
+  el.innerHTML = items.map(x => {
+    const p = x.payload || {};
+    const t = p.trade || {};
+    const oi = p.oi_filter || {};
+    const liq = p.liquidity || {};
+    const url = tvOptionUrl(t.instrument, p.underlying || x.underlying);
+    const oiText = oi.contract_change_in_oi != null
+      ? `OI Δ ${oi.contract_change_in_oi >= 0 ? '+' : ''}${oi.contract_change_in_oi} · Chain PE Δ ${oi.near_atm_pe_oi_change ?? '—'} vs CE Δ ${oi.near_atm_ce_oi_change ?? '—'}`
+      : 'OI Verified';
+    return `<div class="item-row">
+      <div>
+        <div>
+          <span class="badge b-ENTRY">ENTRY</span>
+          <b>${p.underlying || x.underlying}</b> · <span class="num">${t.instrument || ''}</span>
+          <span class="muted">· ${hm(x.created_at)}</span>
         </div>
-        <pre
-          id="btOut"
-          class="muted"
-          style="white-space: pre-wrap; margin-top: 10px"
-        ></pre>
-      </section>
-      <script>
-        function stockHtml(x) {
-          return `<div class="stock"><span>${x.symbol}${x.sector ? " · " + x.sector : ""}</span><b class="${x.change_pct >= 0 ? "green" : "red"}">${Number(x.change_pct).toFixed(2)}% · ₹${x.last_price}</b></div>`;
-        }
-        function render(d) {
-          document.getElementById("adv").textContent = d.breadth.advancers;
-          document.getElementById("dec").textContent = d.breadth.decliners;
-          document.getElementById("unch").textContent = d.breadth.unchanged;
-          document.getElementById("bias").textContent = d.breadth.market_bias;
-          document.getElementById("gainers").innerHTML =
-            (d.top_gainers || []).map(stockHtml).join("") || "No data";
-          document.getElementById("losers").innerHTML =
-            (d.top_losers || []).map(stockHtml).join("") || "No data";
-          document.getElementById("meta").textContent =
-            `${d.source} · ${d.universe_count} mapped F&O stocks · ${new Date(d.generated_at).toLocaleString()}`;
-        }
-        async function scan() {
-          document.getElementById("meta").textContent = "Scanning…";
-          try {
-            let r = await fetch("/api/scan/now");
-            let d = await r.json();
-            if (!r.ok) throw new Error(d.detail || "Scan failed");
-            render(d);
-          } catch (e) {
-            document.getElementById("meta").textContent = e.message;
-          }
-        }
-        async function loadShortlist() {
-          try {
-            let r = await fetch("/api/shortlist/today");
-            if (!r.ok) {
-              document.getElementById("shortlist").textContent =
-                (await r.json()).detail || "No shortlist yet";
-              return;
-            }
-            let d = await r.json();
-            document.getElementById("shortlist").innerHTML =
-              (d.stocks || [])
-                .map(
-                  (s) =>
-                    `<div class="stock"><span>${s.symbol} · ${s.sector || ""}</span><span class="side-${s.side}">${s.side} · ${(s.change_pct ?? 0).toFixed?.(2) ?? s.change_pct}%</span></div>`,
-                )
-                .join("") || "Empty shortlist";
-          } catch (e) {
-            document.getElementById("shortlist").textContent = e.message;
-          }
-        }
-        async function refreshShortlist() {
-          document.getElementById("shortlist").textContent = "Refreshing…";
-          try {
-            let r = await fetch("/api/shortlist/refresh", { method: "POST" });
-            let d = await r.json();
-            if (!r.ok) throw new Error(d.detail || "Failed");
-            await loadShortlist();
-            if (d.breadth) {
-              document.getElementById("adv").textContent = d.breadth.advancers;
-              document.getElementById("dec").textContent = d.breadth.decliners;
-              document.getElementById("bias").textContent =
-                d.breadth.market_bias;
-            }
-          } catch (e) {
-            document.getElementById("shortlist").textContent = e.message;
-          }
-        }
-        async function loadAlerts() {
-          try {
-            let d = await (await fetch("/api/alerts/today")).json();
-            document.getElementById("alerts").innerHTML = (d.items || []).length
-              ? d.items
-                  .map((x) => {
-                    let p = x.payload || {};
-                    let t = p.trade || {};
-                    return `<div class="stock"><span>${p.underlying || x.underlying} · ${t.instrument || ""}</span><span>entry ${t.entry ?? "—"} · SL ${t.stop_loss ?? "—"} · TG ${t.target ?? "—"}</span></div>`;
-                  })
-                  .join("")
-              : "No FINAL_ALERT events yet today.";
-          } catch (e) {
-            document.getElementById("alerts").textContent = e.message;
-          }
-        }
-        async function runEngine() {
-          document.getElementById("engine").textContent = "Running bar cycle…";
-          try {
-            let r = await fetch("/api/engine/run-once", { method: "POST" });
-            let d = await r.json();
-            if (!r.ok) throw new Error(d.detail || "Failed");
-            document.getElementById("engine").textContent = d.skipped
-              ? `Skipped: ${d.reason}`
-              : `Evaluated ${d.shortlist_count} symbols · ${d.final_alert_count} final alerts`;
-            await loadAlerts();
-            await loadSignalStatus();
-          } catch (e) {
-            document.getElementById("engine").textContent = e.message;
-          }
-        }
-        async function runBacktest() {
-          let date = document.getElementById("btDate").value;
-          if (!date) {
-            document.getElementById("btOut").textContent = "Pick a date";
-            return;
-          }
-          document.getElementById("btOut").textContent = "Running…";
-          try {
-            let r = await fetch("/api/backtest/session", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ date, synthetic_liquidity: true }),
-            });
-            let d = await r.json();
-            if (!r.ok)
-              throw new Error(
-                typeof d.detail === "string"
-                  ? d.detail
-                  : JSON.stringify(d.detail),
-              );
-            document.getElementById("btOut").textContent =
-              JSON.stringify(d.summary || d, null, 2) +
-              (d.report_path ? "\n" + d.report_path : "");
-          } catch (e) {
-            document.getElementById("btOut").textContent = e.message;
-          }
-        }
-        async function loadSignalStatus() {
-          try {
-            let s = await (await fetch("/api/strategy/status")).json();
-            document.getElementById("engine").textContent =
-              s.live_pipeline_integrated
-                ? "Live confirmation engine connected."
-                : "Engine idle (set DEMO_MODE=false + STRATEGY_ENABLED=true for live). " +
-                  (s.note || "");
-            let e = await (await fetch("/api/signals/recent?limit=10")).json();
-            document.getElementById("events").innerHTML = e.items.length
-              ? e.items
-                  .map(
-                    (x) =>
-                      `<div class="stock"><span>${x.underlying} · ${x.status}</span><span>${new Date(x.created_at).toLocaleString()}</span></div>`,
-                  )
-                  .join("")
-              : "No signal events recorded yet.";
-          } catch (e) {
-            document.getElementById("engine").textContent = e.message;
-          }
-        }
-        async function init() {
-          try {
-            let h = await (await fetch("/api/health")).json();
-            document.getElementById("mode").textContent =
-              h.mode + " · " + h.broker + " · Orders disabled";
-            let r = await fetch("/api/scan/latest");
-            let data = r.ok ? await r.json() : null;
-            const isDemoScan =
-              data &&
-              String(data.source || "")
-                .toUpperCase()
-                .includes("DEMO");
-            // LIVE mode must not keep showing a cached DEMO snapshot.
-            if (h.mode === "LIVE" && (!data || isDemoScan || !(data.top_gainers || []).length)) {
-              await scan();
-            } else if (data) {
-              render(data);
-            } else {
-              await scan();
-            }
-            await loadShortlist();
-            await loadAlerts();
-            await loadSignalStatus();
-          } catch (e) {
-            document.getElementById("meta").textContent = e.message;
-          }
-        }
-        init();
-        setInterval(async () => {
-          try {
-            let r = await fetch("/api/scan/latest");
-            if (r.ok) render(await r.json());
-            await loadShortlist();
-            await loadAlerts();
-            await loadSignalStatus();
-          } catch (e) {}
-        }, 30000);
-      </script>
-    </main>
-  </body>
+        <div class="num" style="margin-top:3px;font-size:13px">
+          Entry <b class="up">₹${t.entry ?? '—'}</b> · SL <b class="dn">₹${t.stop_loss ?? '—'}</b> · Target <b class="accent">₹${t.target ?? '—'}</b> · Lot ${t.lot_size ?? '—'}
+        </div>
+        <div class="muted num" style="margin-top:2px">
+          Spread ${liq.spread_pct != null ? liq.spread_pct + '%' : '—'} · ${oiText}
+        </div>
+      </div>
+      <a class="tv-link" href="${url}" target="tradingview">TV Chart ↗</a>
+    </div>`;
+  }).join('');
+}
+
+function renderShortlist(sl) {
+  const meta = document.getElementById('shortlistMeta');
+  const chips = document.getElementById('shortlistChips');
+  if (!sl || !sl.stocks) {
+    meta.textContent = 'No frozen 09:15 shortlist yet — click "Re-freeze 09:15" or wait for 09:15 IST.';
+    chips.innerHTML = '';
+    return;
+  }
+  meta.textContent = `Frozen for ${sl.session} at ${hm(sl.generated_at)} · ${sl.count} stocks (${sl.source || ''})`;
+  chips.innerHTML = sl.stocks.map(s => `
+    <span class="chip">
+      <b class="${s.side==='gainer'?'up':'dn'}">${s.symbol}</b>
+      <span class="muted">${s.sector || ''} · ${s.option_type || (s.side==='gainer'?'CE':'PE')}</span>
+    </span>
+  `).join('');
+}
+
+function renderEvents(items) {
+  const el = document.getElementById('recentEvents');
+  if (!items || !items.length) { el.innerHTML = '<div class="muted">No events recorded yet.</div>'; return; }
+  el.innerHTML = items.slice(0, 15).map(x => {
+    const st = x.status || '';
+    const cls = st === 'FINAL_ALERT' ? 'b-ENTRY' : st === 'SETUP_ARMED' ? 'b-SETUP' : st.startsWith('REJECTED') || st.startsWith('INVALIDATED') ? 'b-REJECT' : 'b-FROZEN';
+    const p = x.payload || {};
+    const detail = p.oi_filter?.reason || p.error || (p.selected_option?.symbol ? p.selected_option.symbol : '');
+    return `<div class="item-row" style="padding:6px 0">
+      <div><span class="badge ${cls}">${st}</span> <b>${x.underlying}</b> <span class="muted">${detail}</span></div>
+      <span class="muted num">${hm(x.created_at)}</span>
+    </div>`;
+  }).join('');
+}
+
+function checkNewNotifications(events) {
+  let freshAlert = null;
+  (events || []).forEach(ev => {
+    const id = `${ev.created_at}|${ev.underlying}|${ev.status}`;
+    if (!seenEventIds.has(id)) {
+      seenEventIds.add(id);
+      if (!firstLoad && (ev.status === 'FINAL_ALERT' || ev.status === 'SETUP_ARMED')) {
+        freshAlert = ev;
+      }
+    }
+  });
+  firstLoad = false;
+  if (freshAlert) {
+    const p = freshAlert.payload || {};
+    const t = p.trade || {};
+    if (freshAlert.status === 'FINAL_ALERT') {
+      notifyBrowser(`ENTRY: ${freshAlert.underlying}`, `${t.instrument || ''} @ ₹${t.entry} | SL ₹${t.stop_loss} | T ₹${t.target}`);
+    } else {
+      notifyBrowser(`SETUP ARMED: ${freshAlert.underlying}`, `Watching ${(p.selected_option||{}).symbol || ''}`);
+    }
+  }
+}
+
+async function scanNow() {
+  document.getElementById('scanMeta').textContent = 'Scanning sectors & breadth…';
+  try {
+    const r = await fetch('/api/scan/now');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Scan failed');
+    latestScan = d;
+    renderAll();
+  } catch (e) { document.getElementById('scanMeta').textContent = 'Scan error: ' + e.message; }
+}
+
+async function refreshShortlist() {
+  document.getElementById('shortlistMeta').textContent = 'Freezing 4×3 shortlist…';
+  try {
+    const r = await fetch('/api/shortlist/refresh', { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Refresh failed');
+    latestShortlist = d;
+    await refreshDashboard();
+  } catch (e) { document.getElementById('shortlistMeta').textContent = 'Error: ' + e.message; }
+}
+
+async function runEngine() {
+  document.getElementById('engineHeartbeat').textContent = 'Running 5m cycle…';
+  try {
+    const r = await fetch('/api/engine/run-once', { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Cycle failed');
+    document.getElementById('engineHeartbeat').textContent = d.skipped
+      ? `Skipped: ${d.reason}`
+      : `Checked ${d.shortlist_count} · ${d.armed_count} armed · ${d.final_alert_count} entries`;
+    await refreshDashboard();
+  } catch (e) { document.getElementById('engineHeartbeat').textContent = 'Error: ' + e.message; }
+}
+
+function renderAll() {
+  renderBreadthGateUI();
+  if (latestScan) {
+    renderBreadth(latestScan.breadth);
+    renderSectorColumn('gainingSectors', latestScan.top_gaining_sectors, 'up');
+    renderSectorColumn('losingSectors', latestScan.top_losing_sectors, 'dn');
+    document.getElementById('scanMeta').textContent =
+      `Source: ${latestScan.source} · ${latestScan.universe_count || 0} F&O stocks · Updated ${new Date(latestScan.generated_at).toLocaleTimeString('en-IN')}`;
+  }
+  renderSetups(latestSetups);
+  renderEntries(latestEntries);
+  renderShortlist(latestShortlist);
+}
+
+async function refreshDashboard() {
+  try {
+    const [hRes, sRes, slRes, stRes, alRes, evRes] = await Promise.all([
+      fetch('/api/health'),
+      fetch('/api/scan/latest'),
+      fetch('/api/shortlist/today'),
+      fetch('/api/setups/today'),
+      fetch('/api/alerts/today'),
+      fetch('/api/signals/recent?limit=25'),
+    ]);
+    const h = await hRes.json();
+    const pill = document.getElementById('modePill');
+    pill.textContent = `${h.mode} · Read-Only`;
+    pill.className = 'pill ' + (h.mode === 'LIVE' ? 'live' : 'demo');
+    breadthGateOn = !!h.breadth_gate_enabled;
+
+    const hb = h.heartbeat || {};
+    document.getElementById('engineHeartbeat').textContent = hb.last_cycle
+      ? `Last 5m cycle ${hb.last_cycle} · ${hb.checked} checked, ${hb.failed} failed · ${hb.armed_count} armed`
+      : (h.mode === 'LIVE' ? 'Live engine scheduled (:15s past every 5m close, 09:20–15:00 IST)' : 'Demo mode (set DEMO_MODE=false in .env for live)');
+
+    if (sRes.ok) latestScan = await sRes.json();
+    else await scanNow();
+
+    latestShortlist = slRes.ok ? await slRes.json() : null;
+    latestSetups = stRes.ok ? ((await stRes.json()).active || []) : [];
+    latestEntries = alRes.ok ? ((await alRes.json()).items || []) : [];
+    const evs = evRes.ok ? ((await evRes.json()).items || []) : [];
+
+    renderAll();
+    renderEvents(evs);
+    checkNewNotifications(evs);
+  } catch (e) {
+    document.getElementById('scanMeta').textContent = 'Connection error: ' + e.message;
+  }
+}
+
+// ---- Parity Debugger ----
+function loadFileInto(fileInputId, textareaId) {
+  const f = document.getElementById(fileInputId).files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => { document.getElementById(textareaId).value = reader.result || ''; };
+  reader.readAsText(f);
+}
+
+async function runParityDiff() {
+  const tvCsv = document.getElementById('tvCsv').value;
+  if (!tvCsv.trim()) { alert('Paste or upload a TradingView CSV first.'); return; }
+  const payload = {
+    tv_csv: tvCsv,
+    symbol: document.getElementById('paritySymbol').value.trim() || null,
+    exchange: document.getElementById('parityExchange').value,
+    angel_csv: document.getElementById('agCsv').value.trim() || null,
+    fetch_angel: document.getElementById('fetchAngelChk').checked,
+    max_rows: 200,
+  };
+  try {
+    const r = await fetch('/api/parity/diff', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || 'Parity diff failed');
+    renderParityReport(d);
+  } catch (e) { alert(e.message); }
+}
+
+function renderParityReport(d) {
+  document.getElementById('parityResults').style.display = 'block';
+  const mc = d.python_vs_tv_math_check || {};
+  const maxEma31Math = mc.max_abs_ema31_vs_tv_csv != null ? mc.max_abs_ema31_vs_tv_csv : 'N/A (no EMA col in CSV)';
+  const diff = d.max_abs_diff || {};
+
+  document.getElementById('paritySummary').innerHTML = `
+    <div class="stat-box">
+      <div class="muted">TV Bars / Overlap</div>
+      <div class="stat-val num">${d.tv_bars} / ${d.overlap_bars ?? '—'}</div>
+      <div class="muted">Missing in Angel: ${d.missing_in_angel_count ?? 0}</div>
+    </div>
+    <div class="stat-box">
+      <div class="muted">Python vs TV CSV EMA31 Math Δ</div>
+      <div class="stat-val num ${mc.max_abs_ema31_vs_tv_csv === 0 ? 'up' : ''}">${maxEma31Math}</div>
+      <div class="muted">Exact Pine ta.ema check</div>
+    </div>
+    <div class="stat-box">
+      <div class="muted">Angel vs TV Max |ΔClose| / |ΔEMA31|</div>
+      <div class="stat-val num">${diff.close ?? '—'} / ${diff.ema31 ?? '—'}</div>
+      <div class="muted">Max |ΔVol|: ${diff.volume ?? '—'}</div>
+    </div>
+    <div class="stat-box">
+      <div class="muted">Signal Parity (Matched / Mismatched)</div>
+      <div class="stat-val num ${(d.signal_mismatch_count||0)===0 ? 'up' : 'dn'}">${d.matched_signals ?? (d.tv_signals||[]).length} / ${d.signal_mismatch_count ?? 0}</div>
+      <div class="muted">${d.angel_source || d.note || ''}</div>
+    </div>
+  `;
+
+  const mm = d.signal_mismatches || [];
+  document.getElementById('parityMismatches').innerHTML = mm.length
+    ? mm.map(m => `<div class="item-row">
+        <div>
+          <b class="num">${m.timestamp}</b> · TV: <span class="badge b-${m.tv_signal||'FROZEN'}">${m.tv_signal||'NONE'}</span> vs Angel: <span class="badge b-${m.angel_signal||'FROZEN'}">${m.angel_signal||'NONE'}</span>
+          <div class="warn" style="margin-top:4px;font-size:12px">Diagnosis: ${m.diagnosis}</div>
+        </div>
+        <div class="muted num">TV ₹${m.tv_close} (vol ${m.tv_volume}) vs Angel ₹${m.angel_close} (vol ${m.angel_volume})</div>
+      </div>`).join('')
+    : '<div class="up">Zero signal mismatches across overlapping bars.</div>';
+
+  document.getElementById('parityMeta').textContent = `Showing latest ${(d.rows||[]).length} bars`;
+  document.getElementById('parityTbody').innerHTML = (d.rows || []).slice().reverse().map(r => {
+    const mis = d.angel_compared && r.tv_signal !== r.angel_signal;
+    const match = r.tv_signal && r.tv_signal === r.angel_signal;
+    return `<tr class="${mis ? 'mismatch' : match ? 'sig-match' : ''}">
+      <td>${r.timestamp}</td>
+      <td>${r.tv_close ?? '—'}</td>
+      <td>${r.angel_close ?? '—'}</td>
+      <td>${r.close_diff != null ? (r.close_diff > 0 ? '+' : '') + r.close_diff : '—'}</td>
+      <td>${r.high_diff != null ? r.high_diff + ' / ' + r.low_diff : '—'}</td>
+      <td>${r.tv_vol ?? '—'}</td>
+      <td>${r.angel_vol ?? '—'}</td>
+      <td>${r.tv_ema31 ?? '—'}</td>
+      <td>${r.angel_ema31 ?? '—'}</td>
+      <td>${r.ema31_diff ?? '—'}</td>
+      <td>${r.tv_signal ? `<span class="badge b-${r.tv_signal}">${r.tv_signal}</span>` : '—'}</td>
+      <td>${r.angel_signal ? `<span class="badge b-${r.angel_signal}">${r.angel_signal}</span>` : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ---- Backtest ----
+async function runBacktest() {
+  const dt = document.getElementById('btDate').value;
+  if (!dt) { document.getElementById('btOut').textContent = 'Pick a session date first.'; return; }
+  const symRaw = document.getElementById('btSymbols').value.trim();
+  const symbols = symRaw ? symRaw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean) : null;
+  const synth = document.getElementById('btSynth').checked;
+  document.getElementById('btOut').textContent = 'Running replay…';
+  try {
+    const r = await fetch('/api/backtest/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: dt, symbols, synthetic_liquidity: synth }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail));
+    document.getElementById('btOut').textContent = JSON.stringify(d.summary || d, null, 2) + (d.report_path ? '\nSaved: ' + d.report_path : '');
+  } catch (e) { document.getElementById('btOut').textContent = 'Error: ' + e.message; }
+}
+
+refreshDashboard();
+setInterval(refreshDashboard, 15000);
+</script>
+</body>
 </html>

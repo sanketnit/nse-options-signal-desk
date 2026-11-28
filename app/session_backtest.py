@@ -299,7 +299,7 @@ def ensure_symbol_cache(
     source: str = "cache",
     csv_path=None,
     with_options: bool = True,
-    warmup_days: int = 10,
+    warmup_days: int = 45,
 ) -> dict:
     """Download or import cache if missing. source: angel|csv|cache."""
     sid = session_id_for(symbol, session)

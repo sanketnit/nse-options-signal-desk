@@ -1,4 +1,4 @@
-"""Daily 9:15 shortlist: top N stock gainers + top N losers only (not full universe)."""
+"""Daily 09:15 frozen shortlist: top 4 gaining + top 4 losing sectors × top 3 liquid F&O stocks each."""
 from __future__ import annotations
 
 import json
@@ -12,47 +12,63 @@ def _path_for(session: date):
 
 
 def build_shortlist_from_scan(scan: dict, session: date | None = None) -> dict:
-    """Top gainers + top losers by % change; dedupe if a symbol appears on both sides."""
+    """Build side-aligned 4x3 sector shortlist (up to 24 unique stocks).
+
+    Gaining-sector stocks -> side='gainer', allowed_signal='BUY', option_type='CE'.
+    Losing-sector stocks  -> side='loser',  allowed_signal='SELL', option_type='PE'.
+    Falls back to flat top_gainers / top_losers if a legacy scan has no sector panels.
+    """
     tz = ZoneInfo(settings.timezone)
     now = datetime.now(tz)
     session = session or now.date()
+    top_sec = max(1, settings.top_sectors)
+    top_stk = max(1, settings.top_stocks_per_sector)
+
     stocks: list[dict] = []
     seen: set[str] = set()
-    n = max(1, settings.top_gainers_losers)
 
-    def add_side(items: list, side: str):
-        for stock in (items or [])[:n]:
-            symbol = str(stock.get("symbol", "")).strip().upper()
-            if not symbol or symbol in seen:
-                continue
-            seen.add(symbol)
-            stocks.append({
-                "symbol": symbol,
-                "sector": stock.get("sector"),
-                "side": side,
-                "change_pct": stock.get("change_pct"),
-                "last_price": stock.get("last_price"),
-                "previous_close": stock.get("previous_close"),
-            })
+    def add_stock(stock: dict, side: str, sector_name: str | None):
+        symbol = str(stock.get("symbol", "")).strip().upper()
+        if not symbol or symbol in seen:
+            return False
+        seen.add(symbol)
+        stocks.append({
+            "symbol": symbol,
+            "sector": sector_name or stock.get("sector"),
+            "side": side,
+            "allowed_signal": "BUY" if side == "gainer" else "SELL",
+            "option_type": "CE" if side == "gainer" else "PE",
+            "change_pct": stock.get("change_pct"),
+            "last_price": stock.get("last_price"),
+            "previous_close": stock.get("previous_close"),
+            "opt": stock.get("opt"),
+        })
+        return True
 
-    # Prefer explicit stock lists; fall back to flattening sector panels for old scans.
-    gainers = scan.get("top_gainers")
-    losers = scan.get("top_losers")
-    if not gainers:
-        gainers = [
-            {**s, "sector": sector.get("sector")}
-            for sector in (scan.get("top_gaining_sectors") or [])
-            for s in (sector.get("stocks") or [])
-        ]
-    if not losers:
-        losers = [
-            {**s, "sector": sector.get("sector")}
-            for sector in (scan.get("top_losing_sectors") or [])
-            for s in (sector.get("stocks") or [])
-        ]
+    gaining_sectors = (scan.get("top_gaining_sectors") or [])[:top_sec]
+    losing_sectors = (scan.get("top_losing_sectors") or [])[:top_sec]
 
-    add_side(gainers, "gainer")
-    add_side(losers, "loser")
+    if gaining_sectors or losing_sectors:
+        for sec in gaining_sectors:
+            added = 0
+            for st in (sec.get("stocks") or []):
+                if added >= top_stk:
+                    break
+                if add_stock(st, "gainer", sec.get("sector")):
+                    added += 1
+        for sec in losing_sectors:
+            added = 0
+            for st in (sec.get("stocks") or []):
+                if added >= top_stk:
+                    break
+                if add_stock(st, "loser", sec.get("sector")):
+                    added += 1
+    else:
+        n = max(1, settings.top_gainers_losers)
+        for st in (scan.get("top_gainers") or [])[:n]:
+            add_stock(st, "gainer", st.get("sector"))
+        for st in (scan.get("top_losers") or [])[:n]:
+            add_stock(st, "loser", st.get("sector"))
 
     return {
         "session": session.isoformat(),
@@ -61,16 +77,16 @@ def build_shortlist_from_scan(scan: dict, session: date | None = None) -> dict:
         "source": scan.get("source"),
         "breadth": scan.get("breadth"),
         "universe_count": scan.get("universe_count"),
-        "top_gainers": scan.get("top_gainers") or gainers[:n],
-        "top_losers": scan.get("top_losers") or losers[:n],
-        "top_gaining_sectors": scan.get("top_gaining_sectors"),
-        "top_losing_sectors": scan.get("top_losing_sectors"),
+        "top_gainers": scan.get("top_gainers") or [],
+        "top_losers": scan.get("top_losers") or [],
+        "top_gaining_sectors": gaining_sectors,
+        "top_losing_sectors": losing_sectors,
         "stocks": stocks,
         "count": len(stocks),
         "notes": [
-            f"Shortlist is top {n} gainers + top {n} losers only (max {2 * n} names after dedupe).",
-            "Frozen at opening scan for the session strategy watchlist.",
-            "Display sector panels may refresh; strategy symbols stay this set unless refreshed manually.",
+            f"Frozen 09:15 shortlist: top {top_sec} gaining & top {top_sec} losing sectors × top {top_stk} liquid F&O stocks (max {top_sec * top_stk * 2} unique names).",
+            "Gaining-sector stocks evaluate BUY→CE only; losing-sector stocks evaluate SELL→PE only.",
+            "Dashboard sectors & Advancers/Decliners breadth refresh live; strategy watchlist stays frozen unless manually re-frozen.",
         ],
     }
 
@@ -91,11 +107,7 @@ def load_shortlist(session: date | None = None) -> dict | None:
         return None
     data = json.loads(path.read_text(encoding="utf-8"))
     source = str(data.get("source") or "").upper()
-    # Ignore demo shortlists when running live.
     if not settings.demo_mode and (source.startswith("DEMO") or "ILLUSTRATIVE SAMPLE" in source):
-        return None
-    # Ignore oversized shortlists from the old sector×3 logic.
-    if not settings.demo_mode and int(data.get("count") or 0) > max(2, settings.top_gainers_losers * 2):
         return None
     return data
 
