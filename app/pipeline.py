@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Callable
 import pandas as pd
+from app.config import settings
 from app.options import select_itm_contract, assess_option_liquidity
 from app.pine_strategy import StrategyConfig, latest_signal
 
@@ -13,7 +14,8 @@ def evaluate_spot_to_option(*, underlying: str, spot_price: float, spot_candles:
                             option_quote_loader: Callable[[str, str], dict],
                             as_of: date | None = None,
                             strategy_config: StrategyConfig | None = None,
-                            max_spread_pct: float = 2.0) -> dict:
+                            max_spread_pct: float | None = None,
+                            min_open_interest: int | None = None) -> dict:
     """Return a final alert only when spot signal, option BUY, OI and liquidity pass.
 
     The loaders are injected so demo/tests never pretend to be live broker data.
@@ -35,7 +37,9 @@ def evaluate_spot_to_option(*, underlying: str, spot_price: float, spot_candles:
         result["option_signal"] = option_signal
         return result
     quote = option_quote_loader(contract.exchange, contract.token)
-    liquidity = assess_option_liquidity(quote, max_spread_pct=max_spread_pct)
+    spread = settings.max_option_spread_pct if max_spread_pct is None else max_spread_pct
+    min_oi = settings.min_option_oi if min_open_interest is None else min_open_interest
+    liquidity = assess_option_liquidity(quote, max_spread_pct=spread, min_open_interest=min_oi)
     result.update({"option_signal": option_signal, "liquidity": liquidity,
                    "status": "FINAL_ALERT" if liquidity["passed"] else "REJECTED_LIQUIDITY",
                    "final_alert": liquidity["passed"]})

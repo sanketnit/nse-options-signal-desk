@@ -67,6 +67,29 @@ class AngelClient:
             frame = frame.dropna(subset=["timestamp", "open", "high", "low", "close", "volume"]).set_index("timestamp").sort_index()
         return frame
 
+    def get_quotes_by_tokens(self, tokens, exchange="NSE"):
+        """FULL quotes keyed by token string (normalized via app.quotes)."""
+        from app.quotes import quotes_by_token
+        return quotes_by_token(self.get_full_quotes(list(tokens), exchange=exchange))
+
+    def get_candles_for_symbols(self, rows, fromdate, todate, interval="FIVE_MINUTE", exchange="NSE"):
+        """Fetch 5m candles for a list of {symbol, token} rows. Returns {symbol: DataFrame}."""
+        import time
+        out = {}
+        for i, row in enumerate(rows):
+            symbol = str(row.get("symbol") if isinstance(row, dict) else row.symbol).upper()
+            token = str(row.get("token") if isinstance(row, dict) else row.token)
+            try:
+                out[symbol] = self.get_candle_data(exchange, token, fromdate, todate, interval=interval)
+            except AngelAPIError as exc:
+                print(f"[WARN] candles failed for {symbol}: {exc}")
+                out[symbol] = __import__("pandas").DataFrame(
+                    columns=["open", "high", "low", "close", "volume"]
+                )
+            if i + 1 < len(rows):
+                time.sleep(0.35)
+        return out
+
 
 def download_master(path):
     response = requests.get(MASTER_URL, timeout=60)

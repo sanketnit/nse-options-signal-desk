@@ -1,7 +1,7 @@
 """NSE stock-option contract selection helpers for Angel One's instrument master."""
 from __future__ import annotations
 from dataclasses import dataclass, asdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 import pandas as pd
 
@@ -81,7 +81,7 @@ def option_contracts(master: pd.DataFrame, underlying: str, as_of: date | None =
 
 def trading_sessions_to(expiry: date, as_of: date) -> int:
     """Weekday estimate; exchange holidays are not subtracted in this starter."""
-    return int(len(pd.bdate_range(as_of + pd.Timedelta(days=1), expiry)))
+    return int(len(pd.bdate_range(as_of + timedelta(days=1), expiry)))
 
 
 def select_itm_contract(master: pd.DataFrame, underlying: str, spot_price: float,

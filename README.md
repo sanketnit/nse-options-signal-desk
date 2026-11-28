@@ -1,120 +1,118 @@
 # Angel One NSE Stock Options Signal System
 
-A **read-only research and signal-generation starter project** for NSE single-stock options using Angel One SmartAPI. It does not place, modify, or cancel orders.
+A **read-only research and signal-generation application** for NSE single-stock options using Angel One SmartAPI. It does not place, modify, or cancel orders.
 
 ## Confirmed trading workflow
 
-1. At the market open, rank mapped F&O sectors by equal-weighted underlying-stock performance: top 4 gainers and top 4 losers.
-2. Shortlist up to 3 F&O stocks from each selected sector.
-3. Evaluate the supplied EMA 5/10/31 + Volume SMA + First Clean Retest + VWAP Pine strategy on the **underlying spot stock**, using completed 5-minute candles.
-4. Map a spot BUY to the nearest ITM CALL (CE), and a spot SELL to the nearest ITM PUT (PE).
-5. Apply the same strategy independently to that option's completed 5-minute candles. The option must generate its own **BUY** signal.
-6. Require two-sided bid/ask depth, spread within the configured limit, and available OI before issuing a final alert.
-7. Display the option entry, stop and target in the dashboard. The user places any order manually.
+1. At **09:15 IST**, pick the **top 5 individual stock gainers** and **top 5 individual stock losers** from the mapped F&O universe (max 10 names after dedupe); freeze that **shortlist** for the session. Advancers/decliners/breadth show market side.
+2. On each completed **5-minute** bar, evaluate the EMA 5/10/31 + Volume SMA + First Clean Retest Pine strategy on each shortlisted **spot** stock.
+3. Map spot **BUY → nearest ITM CE** and spot **SELL → nearest ITM PE** using the **signal-bar close**.
+4. Require an independent **BUY** signal on that option’s 5m candles.
+5. Require basic OI/liquidity (two-sided quote, depth, spread limit, OI available).
+6. Publish a **FINAL_ALERT** (entry/stop/target) to SQLite and the dashboard. You place any order manually.
 
 A spot signal alone is never a final trade alert.
 
 ## What's in this project
 
-- Angel One SmartAPI login and instrument-master download.
-- NSE F&O underlying universe intersected with `data/sector_map.csv`.
-- Sector ranking, top 3 stocks per sector, market breadth, and a demo dashboard.
-- 5-minute historical candle adapter (`AngelClient.get_candle_data`).
-- Python translation of the supplied Pine strategy in `app/pine_strategy.py`.
-- ITM CE/PE selection, nearest-expiry selection and expiry rollover helper in `app/options.py`.
-- Two-stage spot-to-option confirmation and fail-closed OI/liquidity checks in `app/pipeline.py`.
-- Spot-only and spot-to-option historical replay harnesses in `app/backtest.py`.
-- SQLite signal-event store in `app/storage.py`.
-- Read-only FastAPI endpoints and a lightweight dashboard.
+- Angel One SmartAPI login, FULL quotes, and 5m candles.
+- Instrument-master download (`scripts/refresh_master.py`).
+- Opening shortlist + live confirmation engine (`app/shortlist.py`, `app/live_engine.py`).
+- Pine translation (`app/pine_strategy.py`), ITM/expiry helpers (`app/options.py`), pipeline (`app/pipeline.py`).
+- Session backtest from cached candles (`app/session_backtest.py`, `scripts/backtest_session.py`).
+- SQLite signal store and FastAPI dashboard.
 
-## Important implementation status — read before live use
+## Important limitations
 
-This is a **starter implementation, not a production-ready live trading system**. In particular:
-
-1. The dashboard's sector scanner currently uses SmartAPI FULL quote snapshots and ranks mapped F&O underlyings. It is not yet a true continuously streaming sector engine.
-2. `app/pipeline.py` is a testable orchestration component with injected candle/quote loaders. It is **not yet connected to the scheduled scanner**. Live account-specific candle and quote normalization must be validated before enabling that connection.
-3. `app/pine_strategy.py` is a first Python translation. It must be replayed bar-by-bar against TradingView before treating signals as identical. The VWAP is visual-only, as in the supplied Pine code. Stop-first is assumed when a candle touches both stop and target.
-4. The expiry helper uses weekdays as a trading-session approximation. Exchange holidays are not subtracted yet. It follows the uploaded n8n workflow's policy: nearest expiry, roll to the next expiry when 3 or fewer weekday sessions remain.
-5. The option liquidity helper fails closed if bid, ask, either depth side, or OI is missing. It uses a configurable maximum spread (default 2%) and requires OI greater than zero. This is an availability check, not a complete OI trend/ buildup filter; define and validate any OI-change rule before live use.
-6. The backtest harness requires historical expired option contracts and time-aligned option OHLCV, OI and bid/ask/depth snapshots. If these are unavailable from the chosen data source, a complete historical spot-to-option backtest cannot be claimed. The starter replay does not yet calculate realistic fills, slippage, brokerage, taxes, lot-wise P&L or drawdown.
-7. `data/sector_map.csv` is a starter map. Validate sector membership and ensure the universe reflects current F&O-eligible stocks.
-8. The uploaded n8n workflow depended on a separate `live_alerts.py` script and generated JSON files that were not included in the workflow export. This project does not claim to have reconstructed that missing script.
+1. Sector scan uses FULL quote snapshots (not a continuous stream).
+2. `app/pine_strategy.py` should be validated bar-by-bar against TradingView. VWAP is visual-only. Stop-first when a bar hits stop and target.
+3. Expiry helper uses weekdays only (holidays not subtracted).
+4. Liquidity check is availability (OI &gt; 0, spread, spread)—not OI build-up.
+5. Historical backtests use **synthetic** bid/ask/OI from option closes unless you archive real quotes. No slippage/brokerage/tax modeling.
+6. Keep `data/sector_map.csv` current for F&O membership.
 
 ## Setup
 
-Python 3.10+ recommended.
-
 ```bash
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\\Scripts\\activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Fill `.env` locally with your Angel One credentials:
-
-- `ANGEL_API_KEY`
-- `ANGEL_CLIENT_CODE`
-- `ANGEL_PIN`
-- `ANGEL_TOTP_SECRET`
-
-Never send credentials in chat or commit `.env` to source control. `ANGEL_TOTP_SECRET` is the authenticator enrollment secret, not the six-digit rotating OTP.
-
-Download the current Angel One instrument master:
+Fill Angel credentials in `.env`. For tests: `pip install -r requirements-dev.txt`.
 
 ```bash
 python scripts/refresh_master.py
-```
-
-Review and maintain `data/sector_map.csv`, then run:
-
-```bash
 uvicorn app.main:app --reload
 ```
 
 Open http://127.0.0.1:8000/
 
-`DEMO_MODE=true` is the safe default and uses illustrative sample data. Set `DEMO_MODE=false` only after configuring credentials, refreshing the instrument master and validating SmartAPI access.
+- `DEMO_MODE=true` — illustrative scan data; live engine skipped.
+- Live alerts: `DEMO_MODE=false`, `STRATEGY_ENABLED=true`, valid credentials, refreshed master.
 
 ## Configuration
 
 ```dotenv
 DEMO_MODE=true
+STRATEGY_ENABLED=true
+OPENING_SCAN_TIME=09:15
 TIMEZONE=Asia/Kolkata
-SCAN_INTERVAL_MINUTES=5
-TOP_SECTORS=4
-TOP_STOCKS_PER_SECTOR=3
+TOP_GAINERS_LOSERS=5
 MAX_OPTION_SPREAD_PCT=2.0
 MIN_OPTION_OI=1
 EXPIRY_ROLL_SESSIONS=3
+CANDLE_WARMUP_DAYS=10
 ```
+
+## Live schedule
+
+| Time (IST) | Job |
+|------------|-----|
+| 09:15 | Opening scan → freeze top 5 gainers + top 5 losers |
+| 09:20–15:30 every 5m | Bar cycle: shortlist → Pine → option → OI → FINAL_ALERT |
+| 09:20–15:25 every 5m | Display scan refresh (does not replace shortlist) |
+
+Manual: `POST /api/shortlist/refresh`, `POST /api/engine/run-once`.
 
 ## API endpoints
 
-- `GET /api/health` — mode, broker and read-only status.
-- `GET /api/config` — active scanner and option-confirmation settings.
-- `GET /api/scan/now` — run a sector/underlying snapshot scan.
-- `GET /api/scan/latest` — latest saved scan.
-- `GET /api/strategy/status` — strategy workflow and integration status.
-- `GET /api/signals/recent` — recent SQLite signal events (when recorded by an integration).
+- `GET /api/health`, `GET /api/config`
+- `GET /api/scan/now`, `GET /api/scan/latest`
+- `GET /api/shortlist/today`, `POST /api/shortlist/refresh`
+- `GET /api/alerts/today`
+- `POST /api/engine/run-once`
+- `POST /api/backtest/session` — body `{"date":"YYYY-MM-DD","symbols":["RELIANCE"],"synthetic_liquidity":true}`
+- `GET /api/signals/recent`, `GET /api/strategy/status`
 
-There are deliberately no order-placement routes.
+No order-placement routes.
 
-## Strategy parameters from the supplied Pine Script
+## Download candles and backtest
 
-- EMA fast/mid/slow: 5 / 10 / 31.
-- Volume SMA: 5; signal candle volume must be greater than its SMA.
-- Reward:risk: 2.0.
-- Trend: EMA 5 > EMA 10 > EMA 31 for bullish; reverse for bearish.
-- Price must move away from the EMA 5/10 zone, then retest it on a directionally colored candle.
-- Only the first clean retest per trend is eligible.
-- BUY/SELL is evaluated on a completed candle; Pine uses `process_orders_on_close=true`.
-- VWAP is plotted only and does not filter entries.
+```bash
+# Cache Angel 5m spot (+ options discovered from spot signals)
+python scripts/download_market_data.py --symbol RELIANCE --date 2026-11-12 --source angel
 
-## Backtesting
+# Or import your own CSV (timestamp,open,high,low,close,volume)
+python scripts/download_market_data.py --symbol RELIANCE --date 2026-11-12 --source csv --csv ./reliance_5m.csv
 
-`app/backtest.py` contains a spot-only replay and a two-stage replay harness. The latter maps each historical spot signal to the option contract that existed at that timestamp, then allows the option to confirm with its own BUY signal within a configurable number of later bars and requires timestamp-aligned liquidity/OI data. Build a complete point-in-time contract master and historical option dataset before relying on results; never substitute today's option contract for a historical expired contract.
+# Single-symbol spot replay
+python scripts/backtest_session.py --date 2026-11-12 --symbol RELIANCE --mode spot --emit all
 
-## Security and deployment
+# Session report (explicit symbols)
+python scripts/backtest_session.py --date 2026-11-12 --symbols RELIANCE,INFY --mode pipeline
+```
 
-Keep credentials server-side. Before remote deployment, add user authentication, HTTPS, rate limiting, secret management, restricted network access, structured logs, monitoring, and a controlled shutdown/reconnect strategy. Keep order placement disabled unless separately designed, tested and explicitly authorized.
+Reports land in `data/backtests/`.
+
+## Strategy parameters (Pine)
+
+- EMA 5 / 10 / 31; volume SMA 5; RR 2.0.
+- First clean retest after move-away; directionally colored candle; position flat.
+- Entry at **close**; stop at signal low (BUY) / high (SELL).
+- VWAP plotted only — not an entry filter.
+
+## Security
+
+Keep credentials server-side. Before remote deployment add auth, HTTPS, rate limits, and monitoring. Keep order placement disabled.

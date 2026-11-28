@@ -3,25 +3,96 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
-load_dotenv(ROOT / ".env")
+
+
+def _reload_env():
+    load_dotenv(ROOT / ".env", override=True)
+
+
+_reload_env()
+
 
 class Settings:
-    api_key = os.getenv("ANGEL_API_KEY", "").strip()
-    client_code = os.getenv("ANGEL_CLIENT_CODE", "").strip()
-    pin = os.getenv("ANGEL_PIN", "").strip()
-    totp_secret = os.getenv("ANGEL_TOTP_SECRET", "").strip()
-    demo_mode = os.getenv("DEMO_MODE", "true").lower() == "true"
-    timezone = os.getenv("TIMEZONE", "Asia/Kolkata")
-    scan_interval_minutes = int(os.getenv("SCAN_INTERVAL_MINUTES", "5"))
-    top_sectors = int(os.getenv("TOP_SECTORS", "4"))
-    top_stocks_per_sector = int(os.getenv("TOP_STOCKS_PER_SECTOR", "3"))
-    max_option_spread_pct = float(os.getenv("MAX_OPTION_SPREAD_PCT", "2.0"))
-    expiry_roll_sessions = int(os.getenv("EXPIRY_ROLL_SESSIONS", "3"))
-    min_option_oi = int(os.getenv("MIN_OPTION_OI", "1"))
-    host = os.getenv("APP_HOST", "127.0.0.1")
-    port = int(os.getenv("APP_PORT", "8000"))
     master_path = ROOT / "data" / "OpenAPIScripMaster.json"
     sector_map_path = ROOT / "data" / "sector_map.csv"
     latest_scan_path = ROOT / "data" / "latest_scan.json"
+    shortlist_dir = ROOT / "data" / "shortlists"
+    backtest_dir = ROOT / "data" / "backtests"
+
+    def refresh(self):
+        _reload_env()
+
+    @property
+    def api_key(self):
+        return os.getenv("ANGEL_API_KEY", "").strip()
+
+    @property
+    def client_code(self):
+        return os.getenv("ANGEL_CLIENT_CODE", "").strip()
+
+    @property
+    def pin(self):
+        return os.getenv("ANGEL_PIN", "").strip()
+
+    @property
+    def totp_secret(self):
+        return os.getenv("ANGEL_TOTP_SECRET", "").strip()
+
+    @property
+    def demo_mode(self):
+        return os.getenv("DEMO_MODE", "true").lower() == "true"
+
+    @property
+    def strategy_enabled(self):
+        return os.getenv("STRATEGY_ENABLED", "true").lower() == "true"
+
+    @property
+    def timezone(self):
+        return os.getenv("TIMEZONE", "Asia/Kolkata")
+
+    @property
+    def opening_scan_time(self):
+        return os.getenv("OPENING_SCAN_TIME", "09:15").strip()
+
+    @property
+    def scan_interval_minutes(self):
+        return int(os.getenv("SCAN_INTERVAL_MINUTES", "5"))
+
+    @property
+    def candle_warmup_days(self):
+        return int(os.getenv("CANDLE_WARMUP_DAYS", "10"))
+
+    @property
+    def top_sectors(self):
+        return int(os.getenv("TOP_SECTORS", "4"))
+
+    @property
+    def top_stocks_per_sector(self):
+        return int(os.getenv("TOP_STOCKS_PER_SECTOR", "3"))
+
+    @property
+    def top_gainers_losers(self):
+        return int(os.getenv("TOP_GAINERS_LOSERS", "5"))
+
+    @property
+    def max_option_spread_pct(self):
+        return float(os.getenv("MAX_OPTION_SPREAD_PCT", "2.0"))
+
+    @property
+    def expiry_roll_sessions(self):
+        return int(os.getenv("EXPIRY_ROLL_SESSIONS", "3"))
+
+    @property
+    def min_option_oi(self):
+        return int(os.getenv("MIN_OPTION_OI", "1"))
+
+    @property
+    def host(self):
+        return os.getenv("APP_HOST", "127.0.0.1")
+
+    @property
+    def port(self):
+        return int(os.getenv("APP_PORT", "8000"))
+
 
 settings = Settings()

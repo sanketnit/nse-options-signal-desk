@@ -6,6 +6,3 @@ python-dotenv>=1.0,<2
 apscheduler>=3.10,<4
 smartapi-python
 pyotp
-logzero
-websocket-client
-pytest>=8,<9

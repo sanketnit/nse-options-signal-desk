@@ -50,13 +50,31 @@ def _build_result(df, source):
             })
         return result
 
+    n = max(1, settings.top_gainers_losers)
+    ranked = df.sort_values("change_pct", ascending=False)
+
+    def stock_rows(frame):
+        return [
+            {
+                "symbol": r.symbol,
+                "sector": r.sector,
+                "change_pct": round(float(r.change_pct), 2),
+                "last_price": round(float(r.last_price), 2),
+                "previous_close": round(float(r.previous_close), 2),
+            }
+            for r in frame.itertuples()
+        ]
+
     return {
         "generated_at": now.isoformat(), "timezone": settings.timezone, "source": source,
         "universe_count": int(len(df)), "breadth": breadth,
+        "top_gainers": stock_rows(ranked.head(n)),
+        "top_losers": stock_rows(ranked.tail(n).iloc[::-1]),
         "top_gaining_sectors": payload(stats.head(settings.top_sectors), False),
         "top_losing_sectors": payload(stats.sort_values("change_pct").head(settings.top_sectors), True),
         "notes": [
-            "Sector strength is equal-weighted mapped F&O constituent performance, not official NSE sector-index performance.",
+            f"Strategy shortlist uses top {n} individual gainers and top {n} individual losers only.",
+            "Sector panels are display-only; equal-weighted mapped F&O constituents, not official NSE sector indexes.",
             "Only mapped symbols found in the current NFO stock-derivative universe are included.",
             "Read-only system: no order placement."
         ]
@@ -97,10 +115,25 @@ def save_result(result):
     settings.latest_scan_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
 
+def _is_demo_source(source: str | None) -> bool:
+    text = str(source or "").upper()
+    return text.startswith("DEMO") or "ILLUSTRATIVE SAMPLE" in text
+
+
 def load_latest():
+    """Return latest scan, ignoring demo cache when DEMO_MODE=false."""
     if not settings.latest_scan_path.exists():
         return None
-    return json.loads(settings.latest_scan_path.read_text(encoding="utf-8"))
+    data = json.loads(settings.latest_scan_path.read_text(encoding="utf-8"))
+    if not settings.demo_mode and _is_demo_source(data.get("source")):
+        return None
+    if settings.demo_mode and data.get("source") and not _is_demo_source(data.get("source")):
+        # Prefer not mixing modes; allow live file in demo only if explicitly kept
+        pass
+    return data
+
 
 def run_scan():
-    return save_result(_demo_scan() if settings.demo_mode else run_live_scan())
+    if settings.demo_mode:
+        return save_result(_demo_scan())
+    return save_result(run_live_scan())

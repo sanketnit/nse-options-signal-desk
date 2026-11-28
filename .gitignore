@@ -5,3 +5,8 @@ __pycache__/
 .pytest_cache/
 data/OpenAPIScripMaster.json
 data/latest_scan.json
+data/replay/
+data/shortlists/
+data/backtests/
+data/signals.sqlite3
+

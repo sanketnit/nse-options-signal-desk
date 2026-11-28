@@ -1,27 +1,398 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Angel One NSE F&O Scanner</title><style>
-:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f6fa}body{margin:0;padding:24px}main{max-width:1180px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{margin:0;font-size:24px}.muted{color:#687386;font-size:13px}
-button{border:0;border-radius:9px;padding:10px 15px;background:#172033;color:white;cursor:pointer}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
-.card,.panel{background:white;border:1px solid #e5e9f0;border-radius:14px;padding:16px}.metric{font-size:28px;font-weight:750;margin-top:5px}.green{color:#13834b}.red{color:#c33d47}
-.columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.sector{border-top:1px solid #edf0f4;padding:12px 0}.sector:first-child{border-top:0}
-.sectorhead,.stock{display:flex;justify-content:space-between}.sectorhead{font-weight:700}.stock{padding:5px 0;font-size:14px}
-.pill{font-size:11px;padding:4px 8px;border-radius:99px;background:#eef2f7}.warning{background:#fff8e6;border:1px solid #f1dfae;padding:12px;border-radius:10px;margin:16px 0;font-size:13px}
-@media(max-width:750px){.cards{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}body{padding:14px}}</style></head>
-<body><main><header><div><h1>Angel One NSE F&O Scanner</h1><div class="muted">Spot-to-option confirmation · 5-minute strategy · Read-only</div></div>
-<div><span id="mode" class="pill">Connecting…</span> <button onclick="scan()">Scan now</button></div></header>
-<div class="warning">This dashboard ranks F&amp;O stock underlyings. A spot signal only selects an ITM option; the option must independently print a BUY signal and pass OI/liquidity checks. Demo mode uses illustrative data. No orders are placed.</div>
-<section class="cards"><div class="card"><div class="muted">Advancers</div><div id="adv" class="metric green">—</div></div>
-<div class="card"><div class="muted">Decliners</div><div id="dec" class="metric red">—</div></div><div class="card"><div class="muted">Unchanged</div><div id="unch" class="metric">—</div></div>
-<div class="card"><div class="muted">Market bias</div><div id="bias" class="metric">—</div></div></section>
-<div class="muted" id="meta">No scan loaded yet.</div><section class="columns"><div class="panel"><h3 class="green">Top gaining sectors</h3><div id="gainers">—</div></div>
-<div class="panel"><h3 class="red">Top losing sectors</h3><div id="losers">—</div></div></section>
-<section class="panel" style="margin-top:14px"><h3>Spot-to-option confirmation</h3><div id="engine" class="muted">Loading strategy status…</div><div id="events" style="margin-top:10px">No signal events recorded yet.</div></section>
-<script>
-function sectorHtml(s){return `<div class="sector"><div class="sectorhead"><span>${s.sector}</span><span class="${s.change_pct>=0?'green':'red'}">${s.change_pct.toFixed(2)}%</span></div>${s.stocks.map(x=>`<div class="stock"><span>${x.symbol}</span><b class="${x.change_pct>=0?'green':'red'}">${x.change_pct.toFixed(2)}% · ₹${x.last_price}</b></div>`).join('')}</div>`}
-function render(d){document.getElementById('adv').textContent=d.breadth.advancers;document.getElementById('dec').textContent=d.breadth.decliners;document.getElementById('unch').textContent=d.breadth.unchanged;document.getElementById('bias').textContent=d.breadth.market_bias;document.getElementById('gainers').innerHTML=d.top_gaining_sectors.map(sectorHtml).join('')||'No data';document.getElementById('losers').innerHTML=d.top_losing_sectors.map(sectorHtml).join('')||'No data';document.getElementById('meta').textContent=`${d.source} · ${d.universe_count} mapped F&O stocks · ${new Date(d.generated_at).toLocaleString()}`}
-async function scan(){document.getElementById('meta').textContent='Scanning…';try{let r=await fetch('/api/scan/now');let d=await r.json();if(!r.ok)throw new Error(d.detail||'Scan failed');render(d)}catch(e){document.getElementById('meta').textContent=e.message}}
-async function loadSignalStatus(){try{let s=await(await fetch('/api/strategy/status')).json();document.getElementById('engine').textContent=s.live_pipeline_integrated?'Live confirmation engine connected.':'Strategy modules are present, but live spot→option orchestration is not connected yet. No live option alerts will be generated.';let e=await(await fetch('/api/signals/recent?limit=10')).json();document.getElementById('events').innerHTML=e.items.length?e.items.map(x=>`<div class="stock"><span>${x.underlying} · ${x.status}</span><span>${new Date(x.created_at).toLocaleString()}</span></div>`).join(''):'No signal events recorded yet.'}catch(e){document.getElementById('engine').textContent=e.message}}
-async function init(){try{let h=await(await fetch('/api/health')).json();document.getElementById('mode').textContent=h.mode+' · '+h.broker+' · Orders disabled';let r=await fetch('/api/scan/latest');if(r.ok)render(await r.json());else await scan();await loadSignalStatus()}catch(e){document.getElementById('meta').textContent=e.message}}
-init();setInterval(async()=>{try{let r=await fetch('/api/scan/latest');if(r.ok)render(await r.json());await loadSignalStatus()}catch(e){}},30000);
-</script></main></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Angel One NSE F&O Scanner</title>
+    <style>
+      :root {
+        font-family: Inter, system-ui, Arial, sans-serif;
+        color: #172033;
+        background: #f4f6fa;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+      }
+      main {
+        max-width: 1180px;
+        margin: auto;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+      }
+      .muted {
+        color: #687386;
+        font-size: 13px;
+      }
+      button {
+        border: 0;
+        border-radius: 9px;
+        padding: 10px 15px;
+        background: #172033;
+        color: white;
+        cursor: pointer;
+        margin-left: 6px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 22px 0;
+      }
+      .card,
+      .panel {
+        background: white;
+        border: 1px solid #e5e9f0;
+        border-radius: 14px;
+        padding: 16px;
+      }
+      .metric {
+        font-size: 28px;
+        font-weight: 750;
+        margin-top: 5px;
+      }
+      .green {
+        color: #13834b;
+      }
+      .red {
+        color: #c33d47;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .sector {
+        border-top: 1px solid #edf0f4;
+        padding: 12px 0;
+      }
+      .sector:first-child {
+        border-top: 0;
+      }
+      .sectorhead,
+      .stock {
+        display: flex;
+        justify-content: space-between;
+      }
+      .sectorhead {
+        font-weight: 700;
+      }
+      .stock {
+        padding: 5px 0;
+        font-size: 14px;
+      }
+      .pill {
+        font-size: 11px;
+        padding: 4px 8px;
+        border-radius: 99px;
+        background: #eef2f7;
+      }
+      .warning {
+        background: #fff8e6;
+        border: 1px solid #f1dfae;
+        padding: 12px;
+        border-radius: 10px;
+        margin: 16px 0;
+        font-size: 13px;
+      }
+      .side-gainer {
+        color: #13834b;
+      }
+      .side-loser {
+        color: #c33d47;
+      }
+      input {
+        border: 1px solid #d5dbe6;
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-right: 6px;
+      }
+      @media (max-width: 750px) {
+        .cards {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .columns {
+          grid-template-columns: 1fr;
+        }
+        body {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Angel One NSE F&O Scanner</h1>
+          <div class="muted">
+            09:15 shortlist · Spot→option · 5-minute Pine · Read-only
+          </div>
+        </div>
+        <div>
+          <span id="mode" class="pill">Connecting…</span>
+          <button onclick="scan()">Scan now</button>
+          <button onclick="refreshShortlist()">Refresh shortlist</button>
+          <button onclick="runEngine()">Run engine once</button>
+        </div>
+      </header>
+      <div class="warning">
+        At 09:15 the system freezes only the top 5 stock gainers and top 5 stock
+        losers (not the full universe). Advancers/decliners show market side.
+        Spot BUY/SELL (signal close) maps to ITM CE/PE; the option must print
+        its own BUY and pass basic OI/liquidity. Demo mode uses sample scan
+        data. No orders are placed.
+      </div>
+      <section class="cards">
+        <div class="card">
+          <div class="muted">Advancers</div>
+          <div id="adv" class="metric green">—</div>
+        </div>
+        <div class="card">
+          <div class="muted">Decliners</div>
+          <div id="dec" class="metric red">—</div>
+        </div>
+        <div class="card">
+          <div class="muted">Unchanged</div>
+          <div id="unch" class="metric">—</div>
+        </div>
+        <div class="card">
+          <div class="muted">Market bias</div>
+          <div id="bias" class="metric">—</div>
+        </div>
+      </section>
+      <div class="muted" id="meta">No scan loaded yet.</div>
+      <section class="columns">
+        <div class="panel">
+          <h3 class="green">Top 5 gainers</h3>
+          <div id="gainers">—</div>
+        </div>
+        <div class="panel">
+          <h3 class="red">Top 5 losers</h3>
+          <div id="losers">—</div>
+        </div>
+      </section>
+      <section class="panel" style="margin-top: 14px">
+        <h3>Today’s strategy shortlist</h3>
+        <div id="shortlist" class="muted">Loading…</div>
+      </section>
+      <section class="panel" style="margin-top: 14px">
+        <h3>Final entry alerts</h3>
+        <div id="alerts" class="muted">Loading…</div>
+      </section>
+      <section class="panel" style="margin-top: 14px">
+        <h3>Spot-to-option engine</h3>
+        <div id="engine" class="muted">Loading strategy status…</div>
+        <div id="events" style="margin-top: 10px">
+          No signal events recorded yet.
+        </div>
+      </section>
+      <section class="panel" style="margin-top: 14px">
+        <h3>Session backtest</h3>
+        <div class="muted">
+          Runs against cached candles under data/replay/ (download first with
+          scripts/download_market_data.py).
+        </div>
+        <div style="margin-top: 10px">
+          <input id="btDate" type="date" />
+          <button onclick="runBacktest()">Run backtest</button>
+        </div>
+        <pre
+          id="btOut"
+          class="muted"
+          style="white-space: pre-wrap; margin-top: 10px"
+        ></pre>
+      </section>
+      <script>
+        function stockHtml(x) {
+          return `<div class="stock"><span>${x.symbol}${x.sector ? " · " + x.sector : ""}</span><b class="${x.change_pct >= 0 ? "green" : "red"}">${Number(x.change_pct).toFixed(2)}% · ₹${x.last_price}</b></div>`;
+        }
+        function render(d) {
+          document.getElementById("adv").textContent = d.breadth.advancers;
+          document.getElementById("dec").textContent = d.breadth.decliners;
+          document.getElementById("unch").textContent = d.breadth.unchanged;
+          document.getElementById("bias").textContent = d.breadth.market_bias;
+          document.getElementById("gainers").innerHTML =
+            (d.top_gainers || []).map(stockHtml).join("") || "No data";
+          document.getElementById("losers").innerHTML =
+            (d.top_losers || []).map(stockHtml).join("") || "No data";
+          document.getElementById("meta").textContent =
+            `${d.source} · ${d.universe_count} mapped F&O stocks · ${new Date(d.generated_at).toLocaleString()}`;
+        }
+        async function scan() {
+          document.getElementById("meta").textContent = "Scanning…";
+          try {
+            let r = await fetch("/api/scan/now");
+            let d = await r.json();
+            if (!r.ok) throw new Error(d.detail || "Scan failed");
+            render(d);
+          } catch (e) {
+            document.getElementById("meta").textContent = e.message;
+          }
+        }
+        async function loadShortlist() {
+          try {
+            let r = await fetch("/api/shortlist/today");
+            if (!r.ok) {
+              document.getElementById("shortlist").textContent =
+                (await r.json()).detail || "No shortlist yet";
+              return;
+            }
+            let d = await r.json();
+            document.getElementById("shortlist").innerHTML =
+              (d.stocks || [])
+                .map(
+                  (s) =>
+                    `<div class="stock"><span>${s.symbol} · ${s.sector || ""}</span><span class="side-${s.side}">${s.side} · ${(s.change_pct ?? 0).toFixed?.(2) ?? s.change_pct}%</span></div>`,
+                )
+                .join("") || "Empty shortlist";
+          } catch (e) {
+            document.getElementById("shortlist").textContent = e.message;
+          }
+        }
+        async function refreshShortlist() {
+          document.getElementById("shortlist").textContent = "Refreshing…";
+          try {
+            let r = await fetch("/api/shortlist/refresh", { method: "POST" });
+            let d = await r.json();
+            if (!r.ok) throw new Error(d.detail || "Failed");
+            await loadShortlist();
+            if (d.breadth) {
+              document.getElementById("adv").textContent = d.breadth.advancers;
+              document.getElementById("dec").textContent = d.breadth.decliners;
+              document.getElementById("bias").textContent =
+                d.breadth.market_bias;
+            }
+          } catch (e) {
+            document.getElementById("shortlist").textContent = e.message;
+          }
+        }
+        async function loadAlerts() {
+          try {
+            let d = await (await fetch("/api/alerts/today")).json();
+            document.getElementById("alerts").innerHTML = (d.items || []).length
+              ? d.items
+                  .map((x) => {
+                    let p = x.payload || {};
+                    let t = p.trade || {};
+                    return `<div class="stock"><span>${p.underlying || x.underlying} · ${t.instrument || ""}</span><span>entry ${t.entry ?? "—"} · SL ${t.stop_loss ?? "—"} · TG ${t.target ?? "—"}</span></div>`;
+                  })
+                  .join("")
+              : "No FINAL_ALERT events yet today.";
+          } catch (e) {
+            document.getElementById("alerts").textContent = e.message;
+          }
+        }
+        async function runEngine() {
+          document.getElementById("engine").textContent = "Running bar cycle…";
+          try {
+            let r = await fetch("/api/engine/run-once", { method: "POST" });
+            let d = await r.json();
+            if (!r.ok) throw new Error(d.detail || "Failed");
+            document.getElementById("engine").textContent = d.skipped
+              ? `Skipped: ${d.reason}`
+              : `Evaluated ${d.shortlist_count} symbols · ${d.final_alert_count} final alerts`;
+            await loadAlerts();
+            await loadSignalStatus();
+          } catch (e) {
+            document.getElementById("engine").textContent = e.message;
+          }
+        }
+        async function runBacktest() {
+          let date = document.getElementById("btDate").value;
+          if (!date) {
+            document.getElementById("btOut").textContent = "Pick a date";
+            return;
+          }
+          document.getElementById("btOut").textContent = "Running…";
+          try {
+            let r = await fetch("/api/backtest/session", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ date, synthetic_liquidity: true }),
+            });
+            let d = await r.json();
+            if (!r.ok)
+              throw new Error(
+                typeof d.detail === "string"
+                  ? d.detail
+                  : JSON.stringify(d.detail),
+              );
+            document.getElementById("btOut").textContent =
+              JSON.stringify(d.summary || d, null, 2) +
+              (d.report_path ? "\n" + d.report_path : "");
+          } catch (e) {
+            document.getElementById("btOut").textContent = e.message;
+          }
+        }
+        async function loadSignalStatus() {
+          try {
+            let s = await (await fetch("/api/strategy/status")).json();
+            document.getElementById("engine").textContent =
+              s.live_pipeline_integrated
+                ? "Live confirmation engine connected."
+                : "Engine idle (set DEMO_MODE=false + STRATEGY_ENABLED=true for live). " +
+                  (s.note || "");
+            let e = await (await fetch("/api/signals/recent?limit=10")).json();
+            document.getElementById("events").innerHTML = e.items.length
+              ? e.items
+                  .map(
+                    (x) =>
+                      `<div class="stock"><span>${x.underlying} · ${x.status}</span><span>${new Date(x.created_at).toLocaleString()}</span></div>`,
+                  )
+                  .join("")
+              : "No signal events recorded yet.";
+          } catch (e) {
+            document.getElementById("engine").textContent = e.message;
+          }
+        }
+        async function init() {
+          try {
+            let h = await (await fetch("/api/health")).json();
+            document.getElementById("mode").textContent =
+              h.mode + " · " + h.broker + " · Orders disabled";
+            let r = await fetch("/api/scan/latest");
+            let data = r.ok ? await r.json() : null;
+            const isDemoScan =
+              data &&
+              String(data.source || "")
+                .toUpperCase()
+                .includes("DEMO");
+            // LIVE mode must not keep showing a cached DEMO snapshot.
+            if (h.mode === "LIVE" && (!data || isDemoScan || !(data.top_gainers || []).length)) {
+              await scan();
+            } else if (data) {
+              render(data);
+            } else {
+              await scan();
+            }
+            await loadShortlist();
+            await loadAlerts();
+            await loadSignalStatus();
+          } catch (e) {
+            document.getElementById("meta").textContent = e.message;
+          }
+        }
+        init();
+        setInterval(async () => {
+          try {
+            let r = await fetch("/api/scan/latest");
+            if (r.ok) render(await r.json());
+            await loadShortlist();
+            await loadAlerts();
+            await loadSignalStatus();
+          } catch (e) {}
+        }, 30000);
+      </script>
+    </main>
+  </body>
+</html>
