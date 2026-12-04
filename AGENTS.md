@@ -55,7 +55,7 @@
 
 - **Exact `ta.ema()` Seeding & Warmup**: Never replace `pine_ema()` with `Series.ewm(min_periods=1)`. TradingView seeds `ta.ema(close, N)` with `ta.sma(close, N)` on bar `N`. Keep `CANDLE_WARMUP_DAYS >= 30` (default `45`) so EMA 31 and prior trade state converge.
 - **Closed-Bar Execution Only**: Always pass `_candle_window(now)` and filter with `drop_incomplete_candle(df, now)`. Never pass hardcoded `15:30` `todate` during live market hours.
-- **Broker Feed vs TradingView OHLCV**: Use the built-in **TradingView Parity Debugger** (`POST /api/parity/diff`) with a TradingView 5m CSV export to measure any broker wick/volume/missing-bar delta on specific symbols.
+- **Broker Feed vs TradingView OHLCV**: Live signals use Angel One completed 5m bars; TradingView is the rules/debug reference, not a guaranteed identical wick/volume feed. Use the **TradingView Parity Debugger** (`POST /api/parity/diff`) to measure and diagnose deltas. The app fixes **Pine math + closed-bar timing**, not by rewriting Angel OHLCV to match TV. See `docs/trader-brief/` §11.
 - **Demo Mode**: When `DEMO_MODE=true` in `.env`, illustrative 4×3 sample data is served and live broker queries are bypassed.
 
 ---
@@ -88,6 +88,7 @@
   - `signals.sqlite3`: SQLite database for runtime events, armed setups, OI baselines, and settings.
   - `replay/`: Cached historical sessions and manifests.
 - `tests/`: Pytest suite covering Pine parity, CSV diff debugger, hybrid 4×3 shortlist, strike selection, positive OI filter, armed setups, API endpoints, and backtests.
+- `docs/trader-brief/`: Institutional trader-facing PDF brief (`NSE_Stock_Options_Signal_System_Trader_Brief.pdf`) covering the full advisory pipeline, diagrams, worked example, day-of checklist, and status glossary; rebuild with `python docs/trader-brief/build_trader_brief.py`.
 
 ---
 
